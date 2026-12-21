@@ -229,3 +229,22 @@ def test_orders_are_private(client):
     order_id = client.post("/api/orders", headers=a, json={"confirmation_id": cid}).json()["order_id"]
     assert client.get(f"/api/orders/{order_id}", headers=b).status_code == 404
     assert client.post(f"/api/orders/{order_id}/cancel", headers=b).status_code == 404
+
+
+def test_usual_orders_from_history(client):
+    h = auth(eval_token(client, diet="nonveg"))
+    assert client.get("/api/orders/usual", headers=h).json()["usuals"] == []
+    for qty in (2, 2):
+        client.post("/api/cart/items", headers=h, json={"dish_id": "D0001", "quantity": qty})
+        cid = client.post("/api/orders/preview", headers=h).json()["confirmation_id"]
+        client.post("/api/orders", headers=h, json={"confirmation_id": cid})
+    usual = client.get("/api/orders/usual", headers=h).json()["usuals"]
+    assert usual[0]["restaurant_id"] == "R001" and usual[0]["times_ordered"] == 2
+    assert usual[0]["dishes"][0] == {
+        "dish_id": "D0001",
+        "name": "Mysore Masala Dosa",
+        "price": 343,
+        "times_ordered": 2,
+        "usual_quantity": 2,
+        "allowed": True,
+    }

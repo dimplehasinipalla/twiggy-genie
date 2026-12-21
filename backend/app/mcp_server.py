@@ -24,14 +24,14 @@ from sqlalchemy.orm import Session
 from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
-from app.commerce_schemas import CartView, MenuResult, OrderOut, PreviewResult, SearchResult
+from app.commerce_schemas import CartView, MenuResult, OrderOut, PreviewResult, SearchResult, UsualOrders
 from app.db import SessionLocal
 from app.errors import DomainError
 from app.guardrails import MAX_QTY_PER_ITEM
 from app.models import User
 from app.schemas import UserOut
 from app.security import user_from_token
-from app.services import cart, catalog, orders
+from app.services import cart, catalog, orders, preferences
 
 INSTRUCTIONS = """Twiggy food delivery tools. You act for one signed-in user (their profile has city, address,
 diet, allergens and a default budget; see get_profile).
@@ -221,6 +221,15 @@ def update_cart_item(
 def clear_cart(ctx: Context) -> CartView:
     """Remove everything from the cart."""
     return _as_user(ctx, cart.clear_cart)
+
+
+@mcp.tool()
+def get_usual_orders(ctx: Context) -> UsualOrders:
+    """The user's usual orders: favourite restaurants and dishes from past orders, most ordered first.
+
+    Use it for "my usual", "same as last time", or to suggest a favourite.
+    """
+    return _as_user(ctx, preferences.usual_orders)
 
 
 # --- HTTP wiring ----------------------------------------------------------------------

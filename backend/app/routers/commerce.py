@@ -8,12 +8,20 @@ from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.commerce_schemas import CartView, MenuResult, OrderList, OrderOut, PreviewResult, SearchResult
+from app.commerce_schemas import (
+    CartView,
+    MenuResult,
+    OrderList,
+    OrderOut,
+    PreviewResult,
+    SearchResult,
+    UsualOrders,
+)
 from app.db import SessionLocal
 from app.deps import CurrentUser, DbSession
 from app.guardrails import MAX_QTY_PER_ITEM
 from app.models import User
-from app.services import cart, catalog, orders
+from app.services import cart, catalog, orders, preferences
 
 router = APIRouter(prefix="/api", tags=["commerce"])
 
@@ -102,6 +110,11 @@ def place(body: PlaceOrder, user: CurrentUser, db: DbSession) -> OrderOut:
 @router.get("/orders", response_model=OrderList)
 def my_orders(user: CurrentUser, db: DbSession) -> OrderList:
     return orders.list_orders(db, user)
+
+
+@router.get("/orders/usual", response_model=UsualOrders)
+def usual(user: CurrentUser, db: DbSession) -> UsualOrders:
+    return preferences.usual_orders(db, user)
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)

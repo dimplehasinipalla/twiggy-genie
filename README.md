@@ -25,7 +25,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-off
 | M5 Guardrails in code (allergens, diet, second confirmation above Rs 2,000, injected restaurant text ignored) | ✅ | `guardrails.py`, `services/orders.py`, `agent/policy.py` |
 | M6 Evals (25+ intents end to end: success, violations, tool calls, latency, cost) | ✅ script; results below | `evals/run_evals.py` |
 | G1 Streaming replies with a readable tool-call trace | ✅ | `/api/chat` SSE, web app |
-| G2 Preference memory from past orders | ❌ not built | |
+| G2 Preference memory from past orders ("your usual from …?") | ✅ | `services/preferences.py`, MCP `get_usual_orders`, Genie prompt |
 | G3 Live order tracking pushed into the chat (SSE) | ✅ | `/api/orders/{id}/events` |
 | Bonus: voice ordering (speech in and out) | ✅ (Chrome/Edge, Web Speech API) | `static/app.js` |
 | Bonus: Hinglish | ✅ (prompt; replies in the user's language) | `agent/genie.py` |
@@ -104,7 +104,7 @@ uvicorn app.main:app --reload
 Open http://127.0.0.1:8000. On startup the app creates its tables, loads `backend/data/*.json` and adds the demo accounts.
 
 ```powershell
-python -m pytest                        # 65 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
+python -m pytest                        # 66 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
 python scripts/mcp_smoke.py http://127.0.0.1:8000
 python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 ```

@@ -118,3 +118,26 @@ class OrderOut(BaseModel):
 
 class OrderList(BaseModel):
     orders: list[OrderOut]
+
+
+class UsualDish(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    times_ordered: int
+    usual_quantity: int
+    allowed: bool = Field(description="False if the dish now breaks the user's diet or allergens")
+
+
+class UsualRestaurant(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    is_open: bool
+    times_ordered: int
+    last_ordered_at: datetime
+    dishes: list[UsualDish]
+
+
+class UsualOrders(BaseModel):
+    usuals: list[UsualRestaurant] = Field(description="Favourite restaurants, most ordered first")
+    note: str
