@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from starlette.routing import Route
 
-from app.config import CORS_ORIGINS
+from app.config import BASE_DIR, CORS_ORIGINS
 from app.db import Base, SessionLocal, engine
 from app.deps import DbSession
 from app.errors import DomainError
@@ -63,3 +64,7 @@ def health(db: DbSession) -> dict:
         "restaurants": db.scalar(select(func.count()).select_from(Restaurant)),
         "dishes": db.scalar(select(func.count()).select_from(Dish)),
     }
+
+
+# Genie web app. Mounted last, so every API route above takes precedence.
+app.mount("/", StaticFiles(directory=BASE_DIR / "app" / "static", html=True), name="genie")

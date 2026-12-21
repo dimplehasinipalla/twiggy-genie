@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twiggy Genie</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Sign-in screen -->
+  <section id="auth" class="auth hidden">
+    <div class="auth-card">
+      <h1>Twiggy <span class="accent">Genie</span></h1>
+      <p class="muted">Order food by chatting. Genie respects your diet and allergies, and never orders without your yes.</p>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="demo">Try a demo profile</button>
+        <button class="tab" data-tab="login">Log in</button>
+        <button class="tab" data-tab="signup">Sign up</button>
+      </div>
+
+      <form id="demo-form" class="tab-panel">
+        <p class="muted small">Creates a fresh test user with this profile (the same as <code>POST /api/eval/token</code>).</p>
+        <div class="grid2">
+          <label>City<select name="city"></select></label>
+          <label>Diet<select name="diet"></select></label>
+        </div>
+        <fieldset><legend>Allergies</legend><div class="checks" data-allergens></div></fieldset>
+        <label>Usual budget (Rs)<input name="budget" type="number" value="500" min="0"></label>
+        <button class="primary" type="submit">Start ordering</button>
+      </form>
+
+      <form id="login-form" class="tab-panel hidden">
+        <label>Email<input name="email" type="email" required></label>
+        <label>Password<input name="password" type="password" required></label>
+        <button class="primary" type="submit">Log in</button>
+      </form>
+
+      <form id="signup-form" class="tab-panel hidden">
+        <div class="grid2">
+          <label>Name<input name="name"></label>
+          <label>Email<input name="email" type="email" required></label>
+        </div>
+        <label>Password (8+ characters)<input name="password" type="password" minlength="8" required></label>
+        <label>Delivery address<input name="address" placeholder="Flat, street, area"></label>
+        <div class="grid2">
+          <label>City<select name="city"></select></label>
+          <label>Diet<select name="diet"></select></label>
+        </div>
+        <fieldset><legend>Allergies</legend><div class="checks" data-allergens></div></fieldset>
+        <label>Usual budget (Rs)<input name="default_budget" type="number" value="500" min="0"></label>
+        <button class="primary" type="submit">Create account</button>
+      </form>
+      <p id="auth-error" class="error"></p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <section id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand">Twiggy <span class="accent">Genie</span></div>
+      <div id="profile-line" class="muted small"></div>
+      <div class="actions">
+        <label class="small toggle"><input type="checkbox" id="speak-toggle"> Read replies aloud</label>
+        <button id="new-chat" class="ghost">New chat</button>
+        <button id="logout" class="ghost">Log out</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <div class="chat">
+        <div id="messages" class="messages"></div>
+        <div id="suggestions" class="suggestions"></div>
+        <form id="chat-form" class="composer">
+          <button type="button" id="mic" class="ghost mic" title="Speak">🎤</button>
+          <input id="chat-input" autocomplete="off" placeholder="e.g. something spicy under Rs 300 in 30 minutes">
+          <button class="primary" type="submit" id="send">Send</button>
+        </form>
+      </div>
+
+      <aside class="side">
+        <div class="panel">
+          <h2>Cart</h2>
+          <div id="cart" class="muted">Empty</div>
+        </div>
+        <div class="panel">
+          <h2>Order</h2>
+          <div id="order" class="muted">No active order</div>
+        </div>
+      </aside>
+    </main>
+  </section>
+
+  <script src="/app.js"></script>
+</body>
+</html>
