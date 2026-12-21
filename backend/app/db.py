@@ -39,7 +39,9 @@ def make_engine(url: str) -> Engine:
         return create_engine(url, **kwargs)
 
     # pool_pre_ping drops connections that Neon closed while idle.
-    return create_engine(url, pool_pre_ping=True)
+    # prepare_threshold=None turns off psycopg's server-side prepared statements, which
+    # can break behind a connection pooler like Neon's "-pooler" endpoint (PgBouncer).
+    return create_engine(url, pool_pre_ping=True, connect_args={"prepare_threshold": None})
 
 
 engine = make_engine(DATABASE_URL)
