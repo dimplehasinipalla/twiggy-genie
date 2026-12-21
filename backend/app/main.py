@@ -1,4 +1,4 @@
-"""FastAPI application: Twiggy Commerce API (and, from Day 3, the /mcp endpoint)."""
+"""FastAPI application: the Twiggy Commerce API, the /mcp endpoint and (later) the Genie chat."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -7,11 +7,13 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
+from starlette.routing import Route
 
 from app.config import CORS_ORIGINS
 from app.db import Base, SessionLocal, engine
 from app.deps import DbSession
 from app.errors import DomainError
+from app.mcp_server import MCPEndpoint, mcp
 from app.models import Dish, Restaurant
 from app.routers import auth, commerce
 from app.routers import eval as eval_router
@@ -25,7 +27,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed(db)
-    yield
+    # The MCP session manager must run for the whole life of the app.
+    async with mcp.session_manager.run():
+        yield
 
 
 app = FastAPI(title="Twiggy Commerce API", version="0.1.0", lifespan=lifespan)
@@ -40,6 +44,9 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(eval_router.router)
 app.include_router(commerce.router)
+
+# Exactly /mcp (no trailing-slash redirect, which some MCP clients won't follow for a POST).
+app.router.routes.append(Route("/mcp", endpoint=MCPEndpoint(), methods=["GET", "POST", "DELETE"]))
 
 
 @app.exception_handler(DomainError)
