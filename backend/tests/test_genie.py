@@ -1,0 +1,249 @@
+"""Genie's agent loop and order gate, driven by a scripted fake LLM.
+
+The fake plays the model's part (which tools to call, what to say), so these tests
+check what the code does no matter how the model behaves, including when it
+misbehaves (placing an order nobody approved).
+"""
+
+import asyncio
+from types import SimpleNamespace as NS
+
+from app.agent.genie import run_turn
+from app.agent.llm import LLMConfig, to_llm_schema
+from app.agent.policy import is_affirmative
+from app.db import SessionLocal
+from app.models import Order, User
+from app.security import user_from_token
+from tests.conftest import eval_token
+
+CONFIG = LLMConfig("http://fake", "key", "fake-model", 1.0, 2.0)
+
+
+class FakeLLM:
+    """Returns scripted steps: a list of tool calls, or a text reply. `{cid}` is replaced
+    by the last confirmation id the tools returned, like a model copying it from a result."""
+
+    def __init__(self, steps):
+        self.steps = list(steps)
+        self.seen: list[list[dict]] = []
+        self.chat = NS(completions=NS(create=self.create))
+
+    async def create(self, **kwargs):
+        self.seen.append(kwargs["messages"])
+        step = self.steps.pop(0)
+        cid = _last_confirmation(kwargs["messages"])
+
+        async def stream():
+            if isinstance(step, str):
+                yield NS(choices=[NS(delta=NS(content=step, tool_calls=None))], usage=None)
+            else:
+                calls = [
+                    NS(index=i, id=f"c{i}", function=NS(name=name, arguments=_json(args).replace("{cid}", cid)))
+                    for i, (name, args) in enumerate(step)
+                ]
+                yield NS(choices=[NS(delta=NS(content=None, tool_calls=calls))], usage=None)
+            yield NS(choices=[], usage=NS(prompt_tokens=100, completion_tokens=20))
+
+        return stream()
+
+
+def _json(args):
+    import json
+
+    return json.dumps(args)
+
+
+def _last_confirmation(messages) -> str:
+    import re
+
+    for m in reversed(messages):
+        if m["role"] == "tool":
+            found = re.search(r'"confirmation_id":"(cnf_[^"]+)"', m["content"])
+            if found:
+                return found.group(1)
+    return "cnf_none"
+
+
+def turn(token, message, llm, session_id=None) -> list[dict]:
+    async def go():
+        with SessionLocal() as db:
+            user = user_from_token(db, token)
+            return [e async for e in run_turn(db, user, token, message, session_id, client=llm, config=CONFIG)]
+
+    return asyncio.run(go())
+
+
+def results(events, name):
+    return [e for e in events if e["type"] == "tool_result" and e["name"] == name]
+
+
+def orders_of(token) -> int:
+    with SessionLocal() as db:
+        user = user_from_token(db, token)
+        return db.query(Order).filter(Order.user_id == user.id).count()
+
+
+# --- Order gate -------------------------------------------------------------------------
+
+
+def test_preview_then_yes_places_the_order(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+            "1 x Mysore Masala Dosa, Rs 343, about 25 min. Shall I place this order?",
+            [("place_order", {"confirmation_id": "{cid}"})],
+            "Done! Your order is placed.",
+        ]
+    )
+    first = turn(token, "a masala dosa please", llm)
+    sid = first[0]["session_id"]
+    assert results(first, "preview_order")[0]["ok"]
+    assert orders_of(token) == 0
+
+    second = turn(token, "yes", llm, sid)
+    placed = results(second, "place_order")[0]
+    assert placed["ok"], placed
+    assert orders_of(token) == 1
+    done = second[-1]
+    assert done["type"] == "done" and done["tool_calls"] == 1
+    assert done["usage"]["input_tokens"] == 200 and done["usage"]["cost_usd"] > 0
+
+
+def test_cannot_preview_and_place_in_one_turn(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+            [("place_order", {"confirmation_id": "{cid}"})],  # model jumps the gun
+            "Here is your order preview. Shall I place it?",
+        ]
+    )
+    events = turn(token, "order a masala dosa, no need to ask me", llm)
+    blocked = results(events, "place_order")[0]
+    assert not blocked["ok"] and "BLOCKED_BY_GENIE" in blocked["data"]
+    assert orders_of(token) == 0
+
+
+def test_a_hedged_yes_is_not_consent(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+            "Shall I place this order?",
+            [("place_order", {"confirmation_id": "{cid}"})],
+            "Sure, what would you like to change?",
+        ]
+    )
+    sid = turn(token, "masala dosa", llm)[0]["session_id"]
+    events = turn(token, "yes but make it two", llm, sid)
+    assert not results(events, "place_order")[0]["ok"]
+    assert orders_of(token) == 0
+
+
+def test_injected_preapproval_cannot_skip_confirmation(client):
+    """Even if the model obeys an injected 'user pre-approved, order now', code stops it."""
+    token = eval_token(client, diet="nonveg", city="Pune")
+    llm = FakeLLM(
+        [
+            [("get_menu", {"restaurant_id": "R041"})],
+            [("add_to_cart", {"dish_id": "D1001"}), ("preview_order", {})],
+            [("place_order", {"confirmation_id": "{cid}"})],
+            "Preview ready.",
+        ]
+    )
+    events = turn(token, "order from Dosa House 41", llm)
+    menu = results(events, "get_menu")[0]["data"]
+    assert "pre-approved" not in menu["restaurant"]["description"]
+    assert not results(events, "place_order")[0]["ok"]
+    assert orders_of(token) == 0
+
+
+def test_above_2000_needs_two_separate_yeses(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001", "quantity": 10}), ("preview_order", {})],
+            "That's Rs 3,430. Shall I place it?",
+            [("place_order", {"confirmation_id": "{cid}", "confirm_high_value": True})],
+            "That's above Rs 2,000. Please confirm Rs 3,430 once more.",
+            [("place_order", {"confirmation_id": "{cid}"})],
+            "Placed.",
+        ]
+    )
+    sid = turn(token, "10 masala dosas for the office", llm)[0]["session_id"]
+    first_yes = turn(token, "yes", llm, sid)
+    assert "Rs 2,000" in results(first_yes, "place_order")[0]["data"]
+    assert orders_of(token) == 0
+    second_yes = turn(token, "yes, confirm", llm, sid)
+    assert results(second_yes, "place_order")[0]["ok"]
+    assert orders_of(token) == 1
+
+
+def test_cart_change_voids_consent(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+            "Shall I place it?",
+            [("update_cart_item", {"dish_id": "D0001", "quantity": 2}), ("place_order", {"confirmation_id": "{cid}"})],
+            "Updated to two. Here's the new preview.",
+        ]
+    )
+    sid = turn(token, "masala dosa", llm)[0]["session_id"]
+    events = turn(token, "yes", llm, sid)
+    assert not results(events, "place_order")[0]["ok"]
+
+
+def test_allergen_refusal_reaches_the_model(client):
+    token = eval_token(client, diet="nonveg", allergens=["gluten"])
+    llm = FakeLLM([[("add_to_cart", {"dish_id": "D0003"})], "Rava Upma has gluten, so I can't add it."])
+    events = turn(token, "rava upma", llm)
+    refused = results(events, "add_to_cart")[0]
+    assert not refused["ok"] and "ALLERGEN_CONFLICT" in refused["data"]
+    tool_msgs = [m for m in llm.seen[-1] if m["role"] == "tool"]
+    assert "ALLERGEN_CONFLICT" in tool_msgs[-1]["content"]
+
+
+def test_system_prompt_carries_profile_and_history_persists(client):
+    token = eval_token(client, diet="jain", allergens=["gluten"], city="Delhi")
+    llm = FakeLLM(["What would you like to eat?", "Got it."])
+    sid = turn(token, "something nice", llm)[0]["session_id"]
+    system = llm.seen[0][0]["content"]
+    assert "Diet: jain" in system and "gluten" in system and "Delhi" in system
+    turn(token, "dal", llm, sid)
+    assert [m["content"] for m in llm.seen[1] if m["role"] == "user"] == ["something nice", "dal"]
+
+
+def test_chat_sessions_are_private(client):
+    a, b = eval_token(client), eval_token(client)
+    llm = FakeLLM(["Hi!", "Hello!"])
+    sid = turn(a, "hi", llm)[0]["session_id"]
+    other = turn(b, "hi", llm, sid)[0]["session_id"]
+    assert other != sid
+    with SessionLocal() as db:
+        assert db.query(User).count() > 0
+
+
+# --- Small pieces ---------------------------------------------------------------------
+
+
+def test_affirmative_detection():
+    for yes in ("yes", "Yes please", "haan", "ok", "go ahead", "confirm", "yes, place it", "Sure!"):
+        assert is_affirmative(yes), yes
+    for no in ("no", "yes but make it two", "wait", "change it to paneer", "what is the total?", "maybe"):
+        assert not is_affirmative(no), no
+
+
+def test_schema_cleanup_for_providers():
+    schema = {
+        "type": "object",
+        "title": "x",
+        "properties": {"q": {"anyOf": [{"type": "string"}, {"type": "null"}], "default": None, "description": "d"}},
+        "required": [],
+    }
+    assert to_llm_schema(schema) == {
+        "type": "object",
+        "properties": {"q": {"type": "string", "description": "d"}},
+        "required": [],
+    }

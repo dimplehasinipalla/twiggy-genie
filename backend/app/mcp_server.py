@@ -12,6 +12,7 @@ typed outputs from the pydantic return types.
 """
 
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Annotated
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -51,9 +52,21 @@ def _bearer(headers) -> str | None:
     return token.strip() if scheme.lower() == "bearer" and token.strip() else None
 
 
+# Set by Genie when it calls these tools in-process (no HTTP request, so no headers).
+inprocess_token: ContextVar[str | None] = ContextVar("inprocess_token", default=None)
+
+
+def _request_token(ctx: Context) -> str | None:
+    try:
+        headers = ctx.headers
+    except ValueError:  # called in-process, outside an HTTP request
+        headers = None
+    return _bearer(headers) if headers is not None else inprocess_token.get()
+
+
 def _as_user[T](ctx: Context, action: Callable[[Session, User], T]) -> T:
     """Run a service call as the user behind this request's bearer token."""
-    token = _bearer(ctx.headers)
+    token = _request_token(ctx)
     if token is None:
         raise ToolError("UNAUTHORIZED: send Authorization: Bearer <token>.")
     with SessionLocal() as db:

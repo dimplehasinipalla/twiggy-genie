@@ -15,7 +15,7 @@ from app.deps import DbSession
 from app.errors import DomainError
 from app.mcp_server import MCPEndpoint, mcp
 from app.models import Dish, Restaurant
-from app.routers import auth, commerce
+from app.routers import auth, chat, commerce
 from app.routers import eval as eval_router
 from app.seed import seed
 
@@ -44,6 +44,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(eval_router.router)
 app.include_router(commerce.router)
+app.include_router(chat.router)
 
 # Exactly /mcp (no trailing-slash redirect, which some MCP clients won't follow for a POST).
 app.router.routes.append(Route("/mcp", endpoint=MCPEndpoint(), methods=["GET", "POST", "DELETE"]))
