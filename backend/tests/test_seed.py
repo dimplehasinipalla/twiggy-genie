@@ -20,4 +20,12 @@ def test_ids_kept_from_dataset(client):
 
 def test_seed_is_idempotent(client):
     with SessionLocal() as db:
-        assert seed(db) == {"restaurants_added": 0, "dishes_added": 0}
+        assert seed(db) == {"restaurants_added": 0, "dishes_added": 0, "demo_users_added": 0}
+
+
+def test_demo_logins_work(client):
+    from app.seed import DEMO_PASSWORD, DEMO_USERS
+
+    for u in DEMO_USERS:
+        r = client.post("/api/auth/login", json={"email": u["email"], "password": DEMO_PASSWORD})
+        assert r.status_code == 200 and r.json()["user"]["diet"] == u["diet"]
