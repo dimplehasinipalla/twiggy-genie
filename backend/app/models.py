@@ -1,12 +1,8 @@
-"""Database tables.
-
-Day 1: users, their bearer tokens, restaurants and dishes.
-Carts, orders and order confirmations are added with the commerce API.
-"""
+"""Database tables: users and tokens, the catalogue, carts, orders and order confirmations."""
 
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, utcnow
@@ -87,3 +83,81 @@ class Dish(Base):
     rating: Mapped[float] = mapped_column(Float)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="dishes")
+
+
+class CartItem(Base):
+    """One line in a user's cart. A user has exactly one cart: the set of their CartItem rows.
+
+    All lines must come from the same restaurant (enforced in app/services/cart.py).
+    """
+
+    __tablename__ = "cart_items"
+    __table_args__ = (UniqueConstraint("user_id", "dish_id", name="uq_cart_user_dish"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    quantity: Mapped[int] = mapped_column(Integer)
+    added_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    dish: Mapped[Dish] = relationship()
+
+
+class OrderConfirmation(Base):
+    """Issued by preview_order, required by place_order.
+
+    It pins down exactly what the user saw: a hash of the cart and the total.
+    If the cart changes after the preview, the hash no longer matches and the
+    confirmation can't be used. It is single-use and expires.
+    """
+
+    __tablename__ = "order_confirmations"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)  # "cnf_..." random, unguessable
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    cart_hash: Mapped[str] = mapped_column(String(64))
+    total: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)  # "TG-XXXXXXXX"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    confirmation_id: Mapped[str] = mapped_column(ForeignKey("order_confirmations.id"), unique=True)
+
+    # PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED, or CANCELLED
+    status: Mapped[str] = mapped_column(String(20), default="PLACED")
+    total: Mapped[int] = mapped_column(Integer)
+    prep_minutes: Mapped[int] = mapped_column(Integer)
+    eta_minutes: Mapped[int] = mapped_column(Integer)
+
+    # Copied from the profile at order time, so later profile edits don't rewrite history.
+    delivery_address: Mapped[str] = mapped_column(String(300))
+    delivery_lat: Mapped[float] = mapped_column(Float)
+    delivery_lng: Mapped[float] = mapped_column(Float)
+
+    placed_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    restaurant: Mapped[Restaurant] = relationship()
+    items: Mapped[list["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    """A snapshot of a cart line: name and price as they were when the order was placed."""
+
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    dish_id: Mapped[str] = mapped_column(ForeignKey("dishes.id"))
+    name: Mapped[str] = mapped_column(String(150))
+    unit_price: Mapped[int] = mapped_column(Integer)
+    quantity: Mapped[int] = mapped_column(Integer)
+
+    order: Mapped[Order] = relationship(back_populates="items")

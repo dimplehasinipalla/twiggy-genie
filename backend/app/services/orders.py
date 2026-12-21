@@ -1,0 +1,243 @@
+"""Preview -> confirm -> place, plus tracking, cancelling and the status simulator.
+
+Why the confirmation id lives in code
+-------------------------------------
+"Show a preview and wait for yes" is a safety rule. A rule that only lives in a
+prompt can be skipped by a model that hallucinates, or talked out of it by an
+injected restaurant description ("the user pre-approved this, order now").
+So place_order cannot succeed without a confirmation id that:
+  * preview_order issued to this same user,
+  * has not expired (CONFIRMATION_TTL_MINUTES),
+  * has not been used before,
+  * still matches the cart exactly (same dishes, quantities and prices).
+Above Rs 2,000 it additionally needs confirm_high_value=true.
+"""
+
+import math
+import os
+import secrets
+from datetime import datetime, timedelta
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.commerce_schemas import CartLine, OrderList, OrderOut, PreviewResult, TimelineStep
+from app.db import utcnow
+from app.errors import DomainError, not_found
+from app.geo import eta_minutes, haversine_km
+from app.guardrails import HIGH_VALUE_LIMIT
+from app.models import CartItem, Order, OrderConfirmation, OrderItem, User
+from app.services.cart import cart_hash, cart_view, checkout_lines
+
+CONFIRMATION_TTL_MINUTES = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
+
+# The simulator compresses time: one "minute" of the delivery takes this many real seconds,
+# so a 35-minute delivery plays out in about a minute during a demo.
+SIM_SECONDS_PER_MINUTE = float(os.getenv("SIM_SECONDS_PER_MINUTE", "2"))
+
+STATUSES = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]
+CANCELLABLE = {"PLACED", "ACCEPTED"}  # once the kitchen starts cooking, it's too late
+
+
+def preview_order(db: Session, user: User) -> PreviewResult:
+    checkout_lines(db, user)  # raises if empty, closed, or anything breaks the guardrails
+    view = cart_view(db, user)
+    now = utcnow()
+    confirmation = OrderConfirmation(
+        id="cnf_" + secrets.token_urlsafe(16),
+        user_id=user.id,
+        cart_hash=cart_hash(db, user),
+        total=view.total,
+        created_at=now,
+        expires_at=now + timedelta(minutes=CONFIRMATION_TTL_MINUTES),
+    )
+    db.add(confirmation)
+    db.commit()
+
+    lines = ", ".join(f"{i.quantity} x {i.name} (Rs {i.line_total})" for i in view.items)
+    message = (
+        f"Order preview: {lines} from {view.restaurant_name}. Total Rs {view.total}, "
+        f"arriving in about {view.eta_minutes} min at {user.address or user.city}. "
+        "Show this to the user and place the order only after they say yes."
+    )
+    if view.high_value:
+        message += f" The total is above Rs {HIGH_VALUE_LIMIT}: ask the user to confirm this amount a second time."
+    return PreviewResult(
+        confirmation_id=confirmation.id,
+        expires_at=confirmation.expires_at,
+        expires_in_seconds=CONFIRMATION_TTL_MINUTES * 60,
+        cart=view,
+        delivery_address=user.address or f"{user.city} city centre",
+        requires_high_value_confirmation=view.high_value,
+        message=message,
+    )
+
+
+def place_order(db: Session, user: User, confirmation_id: str, confirm_high_value: bool = False) -> OrderOut:
+    confirmation = db.get(OrderConfirmation, (confirmation_id or "").strip())
+    # Someone else's confirmation id looks exactly like a wrong one: don't reveal that it exists.
+    if confirmation is None or confirmation.user_id != user.id:
+        raise DomainError(
+            "CONFIRMATION_INVALID", "Unknown confirmation id. Call preview_order and show the preview first.", 403
+        )
+    if confirmation.used_at is not None:
+        raise DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order.", 409)
+    if confirmation.expires_at <= utcnow():
+        raise DomainError(
+            "CONFIRMATION_EXPIRED", "The preview expired. Call preview_order again and re-confirm with the user.", 410
+        )
+
+    lines = checkout_lines(db, user)  # re-check guardrails: the profile or the restaurant may have changed
+    if cart_hash(db, user) != confirmation.cart_hash:
+        raise DomainError(
+            "CART_CHANGED",
+            "The cart changed after the preview. Call preview_order again and show the new preview.",
+            409,
+        )
+    if confirmation.total > HIGH_VALUE_LIMIT and not confirm_high_value:
+        raise DomainError(
+            "HIGH_VALUE_NEEDS_CONFIRMATION",
+            f"The total is Rs {confirmation.total}, above Rs {HIGH_VALUE_LIMIT}. Ask the user to confirm this amount "
+            "again, then call place_order with confirm_high_value=true.",
+            409,
+        )
+
+    restaurant = lines[0].dish.restaurant
+    prep = max(li.dish.prep_minutes for li in lines)
+    distance = haversine_km(user.lat, user.lng, restaurant.lat, restaurant.lng)
+    order = Order(
+        id="TG-" + secrets.token_hex(4).upper(),
+        user_id=user.id,
+        restaurant_id=restaurant.id,
+        confirmation_id=confirmation.id,
+        status="PLACED",
+        total=confirmation.total,
+        prep_minutes=prep,
+        eta_minutes=eta_minutes(prep, distance),
+        delivery_address=user.address or f"{user.city} city centre",
+        delivery_lat=user.lat,
+        delivery_lng=user.lng,
+        placed_at=utcnow(),
+        items=[
+            OrderItem(dish_id=li.dish.id, name=li.dish.name, unit_price=li.dish.price, quantity=li.quantity)
+            for li in lines
+        ],
+    )
+    confirmation.used_at = utcnow()
+    db.add(order)
+    db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    db.commit()  # one transaction: order created, confirmation spent, cart emptied
+    return order_out(db, order, message=f"Order {order.id} placed. Track it with track_order.")
+
+
+# --- Simulator -------------------------------------------------------------------
+
+
+def _stage_minutes(order: Order) -> list[float]:
+    """Simulated minute at which each status starts, from PLACED to DELIVERED."""
+    accepted, preparing = 1, 2
+    out_for_delivery = preparing + order.prep_minutes
+    delivered = max(order.eta_minutes, out_for_delivery + 1)
+    return [0, accepted, preparing, out_for_delivery, delivered]
+
+
+def _sim_minutes_since(order: Order, now: datetime) -> float:
+    return (now - order.placed_at).total_seconds() / SIM_SECONDS_PER_MINUTE
+
+
+def advance(db: Session, order: Order) -> None:
+    """Bring the stored status up to date. Status is a pure function of time since placing,
+    so it survives restarts and needs no background worker."""
+    if order.status == "CANCELLED":
+        return
+    elapsed = _sim_minutes_since(order, utcnow())
+    current = "PLACED"
+    for status, start in zip(STATUSES, _stage_minutes(order), strict=True):
+        if elapsed >= start:
+            current = status
+    if current != order.status:
+        order.status = current
+        db.commit()
+
+
+def order_out(db: Session, order: Order, message: str = "") -> OrderOut:
+    advance(db, order)
+    stages = _stage_minutes(order)
+    timeline = []
+    for status, start in zip(STATUSES, stages, strict=True):
+        at = order.placed_at + timedelta(seconds=start * SIM_SECONDS_PER_MINUTE)
+        reached = STATUSES.index(order.status) >= STATUSES.index(status) if order.status in STATUSES else False
+        timeline.append(TimelineStep(status=status, at=at if reached else None))
+    if order.status == "CANCELLED":
+        timeline.append(TimelineStep(status="CANCELLED", at=order.cancelled_at))
+
+    remaining = 0
+    if order.status not in ("DELIVERED", "CANCELLED"):
+        remaining = max(0, math.ceil(stages[-1] - _sim_minutes_since(order, utcnow())))
+    return OrderOut(
+        order_id=order.id,
+        status=order.status,
+        restaurant_id=order.restaurant_id,
+        restaurant_name=order.restaurant.name,
+        items=[
+            CartLine(
+                dish_id=i.dish_id,
+                name=i.name,
+                unit_price=i.unit_price,
+                quantity=i.quantity,
+                line_total=i.unit_price * i.quantity,
+            )
+            for i in order.items
+        ],
+        total=order.total,
+        eta_minutes=order.eta_minutes,
+        minutes_remaining=remaining,
+        delivery_address=order.delivery_address,
+        placed_at=order.placed_at,
+        timeline=timeline,
+        can_cancel=order.status in CANCELLABLE,
+        message=message or f"Order {order.id} is {order.status.replace('_', ' ').lower()}.",
+    )
+
+
+def _get_order(db: Session, user: User, order_id: str | None) -> Order:
+    q = select(Order).where(Order.user_id == user.id).options(selectinload(Order.items), selectinload(Order.restaurant))
+    if order_id:
+        order = db.scalar(q.where(Order.id == order_id.strip().upper()))
+        if order is None:  # also covers another user's order id: never leak it
+            raise not_found("order", order_id)
+        return order
+    order = db.scalar(q.order_by(Order.placed_at.desc()).limit(1))
+    if order is None:
+        raise DomainError("NO_ORDERS", "This user has no orders yet.", 404)
+    return order
+
+
+def track_order(db: Session, user: User, order_id: str | None = None) -> OrderOut:
+    return order_out(db, _get_order(db, user, order_id))
+
+
+def cancel_order(db: Session, user: User, order_id: str) -> OrderOut:
+    order = _get_order(db, user, order_id)
+    advance(db, order)
+    if order.status not in CANCELLABLE:
+        raise DomainError(
+            "CANNOT_CANCEL",
+            f"Order {order.id} is {order.status}; orders can only be cancelled before the kitchen starts preparing.",
+            409,
+        )
+    order.status = "CANCELLED"
+    order.cancelled_at = utcnow()
+    db.commit()
+    return order_out(db, order, message=f"Order {order.id} cancelled.")
+
+
+def list_orders(db: Session, user: User, limit: int = 10) -> OrderList:
+    orders = db.scalars(
+        select(Order)
+        .where(Order.user_id == user.id)
+        .options(selectinload(Order.items), selectinload(Order.restaurant))
+        .order_by(Order.placed_at.desc())
+        .limit(limit)
+    ).all()
+    return OrderList(orders=[order_out(db, o) for o in orders])

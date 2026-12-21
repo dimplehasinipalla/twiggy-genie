@@ -1,0 +1,156 @@
+"""The user's cart. Every write goes through the guardrails first."""
+
+import hashlib
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.commerce_schemas import CartLine, CartView
+from app.errors import DomainError, not_found
+from app.geo import eta_minutes, haversine_km
+from app.guardrails import HIGH_VALUE_LIMIT, MAX_ITEMS_PER_ORDER, MAX_QTY_PER_ITEM, dish_violations
+from app.models import CartItem, Dish, User
+
+
+def _lines(db: Session, user: User) -> list[CartItem]:
+    return list(
+        db.scalars(
+            select(CartItem)
+            .where(CartItem.user_id == user.id)
+            .options(selectinload(CartItem.dish).selectinload(Dish.restaurant))
+            .order_by(CartItem.id)
+        )
+    )
+
+
+def _check_dish_can_be_ordered(user: User, dish: Dish) -> None:
+    """The guardrail gate. Raises if this user must not get this dish."""
+    if not dish.restaurant.is_open:
+        raise DomainError(
+            "RESTAURANT_CLOSED", f"{dish.restaurant.name} is closed right now and can't take orders.", 409
+        )
+    reasons = dish_violations(user, dish)
+    if reasons:
+        code = "ALLERGEN_CONFLICT" if any("allergic" in r for r in reasons) else "DIET_CONFLICT"
+        raise DomainError(
+            code,
+            f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}. Suggest a safe alternative instead.",
+            422,
+        )
+
+
+def cart_view(db: Session, user: User) -> CartView:
+    lines = _lines(db, user)
+    items = [
+        CartLine(
+            dish_id=li.dish.id,
+            name=li.dish.name,
+            unit_price=li.dish.price,
+            quantity=li.quantity,
+            line_total=li.dish.price * li.quantity,
+        )
+        for li in lines
+    ]
+    total = sum(i.line_total for i in items)
+    warnings: list[str] = []
+    restaurant = lines[0].dish.restaurant if lines else None
+    eta = None
+    if restaurant:
+        distance = haversine_km(user.lat, user.lng, restaurant.lat, restaurant.lng)
+        eta = eta_minutes(max(li.dish.prep_minutes for li in lines), distance)
+        if not restaurant.is_open:
+            warnings.append(f"{restaurant.name} is now closed; this cart can't be ordered.")
+        if restaurant.city != user.city:
+            warnings.append(f"{restaurant.name} is in {restaurant.city}, not your city ({user.city}).")
+        for li in lines:
+            for reason in dish_violations(user, li.dish):
+                warnings.append(f"{li.dish.name} {reason}; remove it before ordering.")
+    if total > user.default_budget:
+        warnings.append(f"Total Rs {total} is above your usual budget of Rs {user.default_budget}.")
+    if total > HIGH_VALUE_LIMIT:
+        warnings.append(f"Total is above Rs {HIGH_VALUE_LIMIT}: the user must confirm a second time before ordering.")
+    return CartView(
+        restaurant_id=restaurant.id if restaurant else None,
+        restaurant_name=restaurant.name if restaurant else None,
+        items=items,
+        item_count=sum(i.quantity for i in items),
+        total=total,
+        eta_minutes=eta,
+        budget=user.default_budget,
+        over_budget=total > user.default_budget,
+        high_value=total > HIGH_VALUE_LIMIT,
+        warnings=warnings,
+    )
+
+
+def cart_hash(db: Session, user: User) -> str:
+    """Fingerprint of exactly what is in the cart, prices included."""
+    parts = sorted(f"{li.dish.id}:{li.quantity}:{li.dish.price}" for li in _lines(db, user))
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()
+
+
+def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replace_cart: bool = False) -> CartView:
+    if quantity < 1:
+        raise DomainError("BAD_QUANTITY", "quantity must be at least 1. Use update_cart_item to reduce or remove.")
+    dish = db.scalar(select(Dish).where(Dish.id == dish_id.strip().upper()).options(selectinload(Dish.restaurant)))
+    if dish is None:
+        raise not_found("dish", dish_id)
+    _check_dish_can_be_ordered(user, dish)
+
+    lines = _lines(db, user)
+    other = [li for li in lines if li.dish.restaurant_id != dish.restaurant_id]
+    if other:
+        if not replace_cart:
+            raise DomainError(
+                "DIFFERENT_RESTAURANT",
+                f"The cart has items from {other[0].dish.restaurant.name}. A cart holds one restaurant at a time; "
+                "ask the user, then call again with replace_cart=true to empty it first.",
+                409,
+            )
+        db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+        lines = []
+
+    existing = next((li for li in lines if li.dish_id == dish.id), None)
+    new_qty = quantity + (existing.quantity if existing else 0)
+    if new_qty > MAX_QTY_PER_ITEM:
+        raise DomainError("QUANTITY_LIMIT", f"At most {MAX_QTY_PER_ITEM} of one dish per order.")
+    if sum(li.quantity for li in lines) + quantity > MAX_ITEMS_PER_ORDER:
+        raise DomainError("QUANTITY_LIMIT", f"At most {MAX_ITEMS_PER_ORDER} items per order.")
+
+    if existing:
+        existing.quantity = new_qty
+    else:
+        db.add(CartItem(user_id=user.id, dish_id=dish.id, quantity=quantity))
+    db.commit()
+    return cart_view(db, user)
+
+
+def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> CartView:
+    """Set a line's quantity exactly ("make it two"); 0 removes the line."""
+    if quantity < 0 or quantity > MAX_QTY_PER_ITEM:
+        raise DomainError("BAD_QUANTITY", f"quantity must be between 0 and {MAX_QTY_PER_ITEM}.")
+    line = db.scalar(select(CartItem).where(CartItem.user_id == user.id, CartItem.dish_id == dish_id.strip().upper()))
+    if line is None:
+        raise DomainError("NOT_IN_CART", f"{dish_id} is not in the cart. Use add_to_cart to add it.", 404)
+    if quantity == 0:
+        db.delete(line)
+    else:
+        line.quantity = quantity
+    db.commit()
+    return cart_view(db, user)
+
+
+def clear_cart(db: Session, user: User) -> CartView:
+    db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    db.commit()
+    return cart_view(db, user)
+
+
+def checkout_lines(db: Session, user: User) -> list[CartItem]:
+    """Lines to turn into an order, re-checked against every guardrail."""
+    lines = _lines(db, user)
+    if not lines:
+        raise DomainError("CART_EMPTY", "The cart is empty.", 409)
+    for li in lines:
+        _check_dish_can_be_ordered(user, li.dish)
+    return lines

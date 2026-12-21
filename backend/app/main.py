@@ -3,15 +3,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 from app.config import CORS_ORIGINS
 from app.db import Base, SessionLocal, engine
 from app.deps import DbSession
+from app.errors import DomainError
 from app.models import Dish, Restaurant
-from app.routers import auth
+from app.routers import auth, commerce
 from app.routers import eval as eval_router
 from app.seed import seed
 
@@ -37,6 +39,13 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(eval_router.router)
+app.include_router(commerce.router)
+
+
+@app.exception_handler(DomainError)
+async def domain_error_handler(_: Request, exc: DomainError) -> JSONResponse:
+    # Business-rule failures (allergen conflict, closed restaurant, ...) become clear JSON errors.
+    return JSONResponse(status_code=exc.http_status, content=exc.to_dict())
 
 
 @app.get("/health", tags=["meta"])
