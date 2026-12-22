@@ -11,7 +11,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 DATA_DIR = Path(os.getenv("DATA_DIR", BASE_DIR / "data"))
 
 # Postgres in production (Neon), SQLite file for local development.
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'twiggy.db'}")
+# An empty value (e.g. a blank variable on the host) also means the local SQLite file.
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'twiggy.db'}"
 
 # How long a bearer token stays valid.
 TOKEN_TTL_HOURS = int(os.getenv("TOKEN_TTL_HOURS", "168"))  # 7 days for normal logins

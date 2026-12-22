@@ -34,9 +34,9 @@ class LLMConfig:
 
 def load_config() -> LLMConfig:
     return LLMConfig(
-        base_url=os.getenv("LLM_BASE_URL", GEMINI_URL),
+        base_url=os.getenv("LLM_BASE_URL") or GEMINI_URL,
         api_key=os.getenv("LLM_API_KEY", ""),
-        model=os.getenv("LLM_MODEL", "gemini-2.5-flash"),
+        model=os.getenv("LLM_MODEL") or "gemini-2.5-flash",
         input_usd_per_mtok=float(os.getenv("LLM_INPUT_USD_PER_MTOK", "0.30")),
         output_usd_per_mtok=float(os.getenv("LLM_OUTPUT_USD_PER_MTOK", "2.50")),
     )

@@ -15,7 +15,8 @@ COPY app ./app
 COPY data ./data
 
 # Don't run as root inside the container.
-RUN useradd --create-home appuser
+# appuser owns /app so it can write /app/twiggy.db when no DATABASE_URL is set.
+RUN useradd --create-home appuser && chown appuser /app
 USER appuser
 
 EXPOSE 8000
