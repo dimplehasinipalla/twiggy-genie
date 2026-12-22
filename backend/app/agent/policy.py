@@ -161,6 +161,8 @@ class OrderGate:
     high_value: bool = False
     yes_count: int = 0  # how many separate turns the user said yes to this preview
     turn: int = 0
+    relaxed_ids: list[str] = field(default_factory=list)  # alternatives offered when a search found nothing
+    relaxed_turn: int = -1  # the turn they were offered in
     log: list[str] = field(default_factory=list)
 
     def start_turn(self, user_message: str) -> None:
@@ -171,6 +173,9 @@ class OrderGate:
             self.yes_count = 0  # any other reply resets consent
 
     def record_tool(self, name: str, ok: bool, data) -> None:
+        if name == "search_restaurants" and ok and data.get("alternatives"):
+            self.relaxed_ids = [a["dish_id"] for a in data["alternatives"]]
+            self.relaxed_turn = self.turn
         if name == "preview_order" and ok:
             self.preview_id = data["confirmation_id"]
             self.preview_turn = self.turn
@@ -183,6 +188,15 @@ class OrderGate:
 
     def check(self, name: str, args: dict) -> str | None:
         """Return a reason to block this tool call, or None to allow it."""
+        if name == "add_to_cart" and self.relaxed_turn == self.turn:
+            # A search this turn found no exact match, so anything added now would give up one of the
+            # user's preferences (budget, time, spice, cuisine), whether it is one of the offered
+            # alternatives or a dish found by quietly widening the search. That is the user's call:
+            # they must choose in a later message.
+            return (
+                "BLOCKED_BY_GENIE: nothing matched all the user's preferences, so any dish now relaxes one. "
+                "Show the alternatives and ask which the user prefers; add one only after they choose."
+            )
         if name != "place_order":
             return None
         if not self.preview_id or args.get("confirmation_id") != self.preview_id:

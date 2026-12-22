@@ -79,6 +79,12 @@ How to work:
 4. If the user asks for something that breaks their diet or contains their allergen (e.g. prawns with a
    shellfish allergy), don't add it. Say clearly why, and offer one or two safe alternatives.
 5. If a named restaurant or dish doesn't exist, say so and suggest close matches.
+5b. If a search finds nothing but returns `alternatives`, never pick one yourself: budget, delivery time,
+   spice, cuisine and the dish are the user's to give up. Say you couldn't find an exact match, then list
+   each option on its own line as "Option N: label: dish from restaurant, Rs price, ETA min (what it
+   changes, e.g. 27 min instead of 20)", and ask "Which would you prefer?". If `cannot_be_met` names a
+   preference, say plainly that nothing in {city} meets it. Allergens, diet, closed restaurants and the
+   delivery city are never relaxed, so never offer to.
 6. Add dishes by their id. Then call preview_order and show the user: items with quantities, restaurant,
    total in Rs, ETA in minutes, delivery address. Ask "Shall I place this order?" and stop.
    Never call place_order in the same turn as preview_order.
@@ -122,6 +128,28 @@ def _slim(name: str, data: Any) -> Any:
     """Trim big tool results to the fields the model needs, to save tokens and attention."""
     if not isinstance(data, dict):
         return data
+    if name == "search_restaurants" and data.get("alternatives"):
+        return {
+            "city": data["city"],
+            "count": 0,
+            "note": data["note"],
+            "cannot_be_met": data["cannot_be_met"],
+            "never_relaxed": data["never_relaxed"],
+            "alternatives": [
+                {
+                    "option": a["option"],
+                    "label": a["label"],
+                    "dish_id": a["dish_id"],
+                    "dish": a["dish_name"],
+                    "restaurant": a["restaurant_name"],
+                    "price": a["price"],
+                    "eta_minutes": a["eta_minutes"],
+                    "spice_level": a["spice_level"],
+                    "changes": [f"{r['preference']}: {r['actual']} instead of {r['asked']}" for r in a["relaxed"]],
+                }
+                for a in data["alternatives"]
+            ],
+        }
     if name == "search_restaurants":
         # The model reads every token of this on each later call in the turn, so keep it to
         # what it needs to choose: the best SEARCH_SHOWN restaurants, SEARCH_DISHES dishes each.

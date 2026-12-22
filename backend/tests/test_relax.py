@@ -1,0 +1,124 @@
+"""Constraint relaxation: when nothing matches, offer real alternatives that relax only soft
+preferences (budget, time, spice, cuisine, dish, rating), never allergens, diet, closed
+restaurants or the delivery city, and only add one after the user chooses."""
+
+import itertools
+
+from app.agent.genie import _slim
+from app.db import SessionLocal
+from app.guardrails import dish_violations
+from app.models import Dish, Restaurant
+from app.security import user_from_token
+from app.services import relax
+from tests.conftest import auth, eval_token
+from tests.test_genie import FakeLLM, results, turn
+
+SPICY_VEG_CHEAP_FAST = {"max_price": 150, "max_eta_minutes": 20, "min_spice": 3}
+
+
+def search(client, token, **params) -> dict:
+    return client.get("/api/restaurants", headers=auth(token), params=params).json()
+
+
+def test_the_review_example_gets_real_alternatives(client):
+    """'Spicy vegetarian food under Rs 150 within 20 minutes without peanuts' in Bengaluru."""
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Bengaluru")
+    found = search(client, token, **SPICY_VEG_CHEAP_FAST)
+    assert found["count"] == 0 and found["alternatives"]
+    assert found["never_relaxed"] == ["allergens", "diet", "closed restaurants", "delivery city"]
+    assert "delivery time" in found["cannot_be_met"]  # nothing safe arrives within 20 min there
+    options = found["alternatives"]
+    assert [o["option"] for o in options] == list(range(1, len(options) + 1))
+    assert options[-1]["label"] == "Best overall match"
+    assert len({o["dish_id"] for o in options}) == len(options)  # distinct choices
+
+    with SessionLocal() as db:
+        user = user_from_token(db, token)
+        for o in options:
+            dish = db.get(Dish, o["dish_id"])
+            # Real catalogue numbers, and every hard rule still holds.
+            assert (dish.name, dish.price, dish.spice_level) == (o["dish_name"], o["price"], o["spice_level"])
+            assert dish.restaurant.city == "Bengaluru" and dish.restaurant.is_open
+            assert not dish_violations(user, dish) and dish.veg_type == "veg"
+            assert "peanut" not in (dish.allergens or [])
+            assert o["relaxed"], "an option that relaxes nothing would have been a match"
+            for r in o["relaxed"]:
+                assert r["preference"] in ("budget", "delivery time", "spice level")
+
+
+def test_labels_are_honest(client):
+    """'Keep your X' keeps X, and appears only when the best overall option gives X up."""
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Hyderabad")
+    for params in [SPICY_VEG_CHEAP_FAST, {"query": "paneer tikka", "max_price": 120, "max_eta_minutes": 25}]:
+        options = search(client, token, **params)["alternatives"]
+        best = options[-1]
+        for o in options[:-1]:
+            name = o["label"].removeprefix("Keep your ").removeprefix("Closest to your ")
+            assert name not in best["kept"], (o["label"], best)
+            if o["label"].startswith("Keep your"):
+                assert name in o["kept"]
+
+
+def test_hard_rules_are_never_relaxed_whatever_the_filters(client):
+    """Across many filter combinations, every alternative is safe, open and in the user's city."""
+    profiles = [("veg", ["peanut"], "Chennai"), ("jain", ["dairy"], "Mumbai"), ("nonveg", ["shellfish"], "Pune")]
+    filters = [
+        {"max_price": 60},
+        {"max_eta_minutes": 15, "min_spice": 5},
+        {"cuisine": "Seafood", "max_price": 100},
+        {"query": "prawn", "max_eta_minutes": 25},
+        {"cuisine": "Desserts", "min_rating": 4.9},
+    ]
+    with SessionLocal() as db:
+        for (diet, allergens, city), params in itertools.product(profiles, filters):
+            token = eval_token(client, diet=diet, allergens=allergens, city=city)
+            user = user_from_token(db, token)
+            found = search(client, token, **params)
+            for o in found["alternatives"]:
+                dish = db.get(Dish, o["dish_id"])
+                assert not dish_violations(user, dish), (diet, allergens, params, o)
+                assert dish.restaurant.city == city and dish.restaurant.is_open, o
+
+
+def test_no_alternatives_when_only_hard_rules_were_given():
+    soft = relax.Soft([], None, None, None, None, None, None, None)
+    with SessionLocal() as db:
+        restaurants = db.query(Restaurant).all()
+        assert relax.alternatives(restaurants, None, soft, False, lambda *a: True) == ([], [])
+
+
+def test_exact_matches_have_no_alternatives(client):
+    token = eval_token(client, diet="nonveg", city="Bengaluru")
+    found = search(client, token, query="dosa")
+    assert found["count"] > 0 and found["alternatives"] == [] and found["never_relaxed"] == []
+
+
+def test_the_model_sees_the_options_compactly(client):
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Bengaluru")
+    slim = _slim("search_restaurants", search(client, token, **SPICY_VEG_CHEAP_FAST))
+    assert slim["count"] == 0 and slim["cannot_be_met"] == ["delivery time"]
+    assert all("instead of" in change for o in slim["alternatives"] for change in o["changes"])
+
+
+def test_genie_cannot_add_a_relaxed_dish_before_the_user_chooses(client):
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Bengaluru")
+    options = search(client, token, **SPICY_VEG_CHEAP_FAST)["alternatives"]
+    llm = FakeLLM(
+        [
+            [("search_restaurants", SPICY_VEG_CHEAP_FAST)],
+            [("add_to_cart", {"dish_id": options[0]["dish_id"]})],  # the model picks for the user
+            [("search_restaurants", {"min_spice": 3})],  # or widens the search itself
+            [("add_to_cart", {"dish_id": "D0001"})],
+            "I couldn't find an exact match. Option 1: ... Which would you prefer?",
+            [("add_to_cart", {"dish_id": options[0]["dish_id"]}), ("preview_order", {})],
+            "Here's your order. Shall I place it?",
+        ]
+    )
+    first = turn(token, "spicy veg under 150 in 20 minutes", llm)
+    adds = results(first, "add_to_cart")
+    assert len(adds) == 2 and not any(a["ok"] for a in adds)
+    assert all("BLOCKED_BY_GENIE" in a["data"] for a in adds)
+
+    second = turn(token, f"Option 1: {options[0]['dish_name']}", llm, first[0]["session_id"])
+    assert results(second, "add_to_cart")[0]["ok"]  # the user chose: now it may be added
+    assert results(second, "preview_order")[0]["ok"]

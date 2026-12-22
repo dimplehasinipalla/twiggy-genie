@@ -31,6 +31,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-off
 | G3 Live order tracking pushed into the chat (SSE) | ✅ | `/api/orders/{id}/events` |
 | Bonus: voice ordering (speech in and out) | ✅ (Chrome/Edge, Web Speech API) | `static/app.js` |
 | Bonus: Hinglish | ✅ (prompt; replies in the user's language) | `agent/genie.py` |
+| Extra: constraint relaxation (no exact match → real alternatives, user chooses) | ✅ | `services/relax.py`, `agent/policy.py` |
 
 ## Test logins
 
@@ -82,6 +83,25 @@ Send it as `Authorization: Bearer <token>` to `/mcp` and to every `/api` route. 
 
 **Script:** `python scripts/mcp_smoke.py https://twiggy-genie-sczc.onrender.com` walks through every tool with the official MCP client.
 
+### When nothing matches: alternatives, and the user decides
+
+"Spicy vegetarian food under Rs 150 within 20 minutes, no peanuts" (Bengaluru) has no exact match. Instead of an empty answer, `search_restaurants` returns `alternatives` worked out from the real catalogue (`services/relax.py`), for example:
+
+```
+Option 1 · Closest to your delivery time: Mysore Masala Dosa (Special), Sweet Corner 85: Rs 341, 23 min (Rs 341 instead of up to Rs 150; 23 min instead of 20)
+Option 2 · Best overall match: Pani Puri (Regular), Urban Junction 109: Rs 92, 27 min (27 min instead of 20)
+cannot_be_met: ["delivery time"]   (nothing safe in Bengaluru arrives within 20 minutes)
+```
+
+| Constraint | Relaxed? |
+|---|---|
+| Allergens, diet, closed restaurants, delivery city | **Never.** Dishes that break them are not even candidates. |
+| Budget, delivery time, spice, cuisine, the dish asked for, rating | **Only if the user chooses.** Each option says what it changes ("27 min instead of 20"). |
+
+How the options are picked: the **best overall match** misses the preferences by the least (each miss is measured relative to what was asked, e.g. 20% over budget). For each preference the best option gives up, there is a **"Keep your X"** option (the best dish that keeps it), or **"Closest to your X"** when no safe dish can meet it at all. That way each option is a real trade-off, and `cannot_be_met` says plainly what is impossible.
+
+The user's choice is enforced in code: in the turn where a search found no exact match, `OrderGate` blocks **every** `add_to_cart`, both the offered options and anything the model finds by quietly widening its own search. The web app shows the options as chips; tapping one sends the choice as the user's message, and only then can the dish go into the cart. Tests: `tests/test_relax.py`, MCP scenario `relaxed_alternatives`.
+
 ### The ordering flow over MCP
 
 1. `search_restaurants` / `get_menu`: only dishes that are safe for the user are offered; unsafe ones are marked `allowed: false` with a reason.
@@ -116,7 +136,7 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 Two suites, both run against the live site:
 
 * **`evals/run_evals.py`: the 40 official intents through Genie (needs the LLM).** For each intent it creates a fresh user with the intent's profile, sends the request, replies a plain "yes" to a preview like a user would (a second, separate "yes" above Rs 2,000), then scores the outcome from the real cart and orders in the API, not from the model's words.
-* **`evals/mcp_scenarios.py`: 21 MCP integration scenarios (no LLM, free to run).** Raw JSON-RPC to `/mcp` with a bearer token, the way an external AI assistant calls it: auth, the tool contract, search filters, guardrails (allergen, diet, other city, closed), the one-restaurant cart, preview → place → track → cancel, changed cart, single-use and newest-only confirmations, the Rs 2,000 two stages, user isolation, injection cleaning, usual orders and late cancelling. The same scenarios also run in CI (`tests/test_mcp_scenarios.py`).
+* **`evals/mcp_scenarios.py`: 22 MCP integration scenarios (no LLM, free to run).** Raw JSON-RPC to `/mcp` with a bearer token, the way an external AI assistant calls it: auth, the tool contract, search filters, guardrails (allergen, diet, other city, closed), alternatives when nothing matches, the one-restaurant cart, preview → place → track → cancel, changed cart, single-use and newest-only confirmations, the Rs 2,000 two stages, user isolation, injection cleaning, usual orders and late cancelling. The same scenarios also run in CI (`tests/test_mcp_scenarios.py`).
 
 **How strict the intent checks are** (tightened after a review found ways an unhelpful reply could pass; `tests/test_eval_scoring.py` feeds the scorer good and bad scripted answers to prove it):
 
@@ -211,5 +231,5 @@ I built this with **Claude Code** (Claude Opus 5.5) as my pair programmer. Claud
 | Deploy | Debugged the live deploy: the retired `gemini-2.5-flash` model (404), and Gemini 3's `thought_signature` that must be echoed back (400). | Chose **Render's free plan** over Railway's paid plan. Signed in to Render, Neon and Google AI Studio myself. Created the Gemini key and pasted the database URL and key into Render. |
 | Evals | Wrote the eval script, ran it 3 times on the live site, diagnosed the failures and fixed them: the `]}` reply, Hinglish replies to English users, a step-limit loop, and the eval wrongly failing 5 requests the dataset can't satisfy. | Intent #21 failed in run 2: the model kept calling search tools until it hit the 10-step limit, and the user only saw "Sorry, I couldn't finish that". Now, at the limit, Genie makes one last call with no tools, so it has to answer with what it already found. This is safe because with no tools it can't add to the cart or place an order; it can only talk. |
 | Errors, voice and design | Wrote friendly error messages (busy, kitchen closed until 1:30 PM IST), a retry for cut-off replies, the mic with English/Hindi, and the "Thinking…" status line. | Reported each problem from my own use of the live chat. Made the rule that every visible change is shown to me first and deployed only after I approve it. |
-| Reviews and hardening | Implemented the fixes and tests: plain-yes consent, no duplicate orders from simultaneous yeses, the server-side Rs 2,000 rule, stricter eval scoring and 21 MCP scenarios, speed work (shortcuts, caching, timings), and the city rule. | Used **ChatGPT as a reviewer**: it read the project and listed weaknesses (consent, duplicate orders, the Rs 2,000 rule, eval accuracy, latency, the city rule, this log). I chose which findings to act on and passed them to Claude Code with the expected behaviour and test cases. Asked that no score be claimed (for example 40/40) until a complete run confirms it. |
+| Reviews and hardening | Implemented the fixes and tests: plain-yes consent, no duplicate orders from simultaneous yeses, the server-side Rs 2,000 rule, stricter eval scoring and 22 MCP scenarios, speed work (shortcuts, caching, timings), the city rule, and constraint relaxation. | Used **ChatGPT as a reviewer**: it read the project and listed weaknesses (consent, duplicate orders, the Rs 2,000 rule, eval accuracy, latency, the city rule, constraint relaxation, this log). I chose which findings to act on and passed them to Claude Code with the expected behaviour and test cases. Asked that no score be claimed (for example 40/40) until a complete run confirms it. |
 | Where I didn't use AI | | Accounts, sign-ins and secrets (passwords, database URL, API key), the choice of host and stack, and the submission. |

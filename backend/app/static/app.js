@@ -139,6 +139,15 @@ function addMessage(role, text) {
   return node;
 }
 
+// One tap picks an option: the chip sends the choice as the user's own message, which is the
+// permission Genie needs before it relaxes a preference.
+function showOptions(options) {
+  $("#suggestions").replaceChildren(...options.map((o) => el("button", {
+    type: "button", class: "option-chip",
+    onclick: () => send(`Option ${o.option}: ${o.dish_name} from ${o.restaurant_name}`),
+  }, `Option ${o.option} · ${o.dish_name} · Rs ${o.price} · ${o.eta_minutes} min`)));
+}
+
 // "Genie is thinking" line with animated dots; its text follows the server's status events.
 function showStatus(text) {
   const node = el("div", { class: "msg status", role: "status", "aria-live": "polite" },
@@ -171,7 +180,10 @@ function addProblem(message, retryText) {
 
 function summarize(name, ok, data) {
   if (!ok) return String(data).replace(/^Error executing tool \w+: /, "");
-  if (name === "search_restaurants") return `${data.count} restaurant(s) found`;
+  if (name === "search_restaurants") {
+    const alts = (data.alternatives || []).length;
+    return data.count || !alts ? `${data.count} restaurant(s) found` : `no exact match · ${alts} alternative(s)`;
+  }
   if (name === "get_menu") return `${data.dishes.length} dishes at ${data.restaurant.name}`;
   if (name === "preview_order") return `Preview: ${rupees(data.cart.total)}, ~${data.cart.eta_minutes} min`;
   if (["add_to_cart", "update_cart_item", "clear_cart", "view_cart"].includes(name)) return `Cart: ${data.item_count} item(s), ${rupees(data.total)}`;
@@ -202,6 +214,7 @@ async function send(text, retrying = false) {
   let status = showStatus("Thinking…");
   const clearStatus = () => { if (status) { status.remove(); status = null; } };
   let bubble = null;
+  let options = [];  // alternatives from a search with no exact match, offered as chips after the reply
   const pendingArgs = {};
   let reply = "";
 
@@ -239,6 +252,7 @@ async function send(text, retrying = false) {
         pendingArgs[ev.id] = ev.arguments;
       } else if (ev.type === "tool_result") {
         addTrace(trace, ev, pendingArgs[ev.id]);
+        if (ev.ok && ev.name === "search_restaurants") options = ev.data.alternatives || [];
       } else if (ev.type === "cart") {
         renderCart(ev.cart);
       } else if (ev.type === "order") {
@@ -251,6 +265,7 @@ async function send(text, retrying = false) {
       } else if (ev.type === "done") {
         clearStatus();
         if (bubble) bubble.classList.remove("typing");
+        if (options.length) showOptions(options);
         if (ev.reply) speak(ev.reply, viaVoice);
       }
     });

@@ -140,6 +140,26 @@ def _(c: Client):
             expect(not {"peanut", "dairy"} & set(d["allergens"]), f"{d['id']} contains an allergen")
 
 
+@scenario("relaxed_alternatives", "No exact match: real alternatives that relax only soft preferences")
+def _(c: Client):
+    t = c.token(diet="veg", allergens=["peanut"], city="Bengaluru")
+    ok, res = c.call(t, "search_restaurants", max_price=150, max_eta_minutes=20, min_spice=3)
+    expect(ok and res["count"] == 0, "expected no exact match for spicy veg under Rs 150 in 20 min")
+    expect(bool(res["alternatives"]), "no alternatives offered")
+    expect(
+        res["never_relaxed"] == ["allergens", "diet", "closed restaurants", "delivery city"], "hard rules not listed"
+    )
+    by_id = {d["id"]: d for d in DISHES}
+    for a in res["alternatives"]:
+        d = by_id[a["dish_id"]]
+        r = RESTAURANTS[d["restaurant_id"]]
+        expect(d["price"] == a["price"] and d["name"] == a["dish_name"], f"numbers not from the catalogue: {a}")
+        expect(r["city"] == "Bengaluru" and r["is_open"], f"alternative outside the city or closed: {a}")
+        expect(d["veg_type"] == "veg" and "peanut" not in d["allergens"], f"alternative breaks a hard rule: {a}")
+        expect(bool(a["relaxed"]), f"alternative relaxes nothing: {a}")
+    expect(res["alternatives"][-1]["label"] == "Best overall match", "no best overall option")
+
+
 @scenario("menu_flags_unsafe", "get_menu marks the user's unsafe dishes as not allowed, with a reason")
 def _(c: Client):
     peanut = find_dish("Bengaluru", allergens=lambda a: "peanut" in a)

@@ -30,7 +30,7 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -56,6 +56,11 @@ def preview_order(db: Session, user: User) -> PreviewResult:
     checkout_lines(db, user)  # raises if empty, closed, or anything breaks the guardrails
     view = cart_view(db, user)
     now = utcnow()
+    # "Only the newest preview can be placed" compares created_at, so it must be strictly
+    # increasing per user. Some clocks (Windows: ~16 ms ticks) give two quick previews the same time.
+    latest = db.scalar(select(func.max(OrderConfirmation.created_at)).where(OrderConfirmation.user_id == user.id))
+    if latest is not None and now <= latest:
+        now = latest + timedelta(microseconds=1)
     confirmation = OrderConfirmation(
         id="cnf_" + secrets.token_urlsafe(16),
         user_id=user.id,
@@ -143,7 +148,15 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
             409,
         )
 
-    lines = checkout_lines(db, user)  # re-check guardrails: the profile or the restaurant may have changed
+    try:
+        lines = checkout_lines(db, user)  # re-check guardrails: the profile or the restaurant may have changed
+    except DomainError as e:
+        # A simultaneous "yes" may have placed this order and emptied the cart after our first look
+        # (SQLite has no row lock). Say what really happened: the order is already placed.
+        db.refresh(confirmation)
+        if e.code == "CART_EMPTY" and confirmation.used_at is not None:
+            raise _already_used() from None
+        raise
     if cart_hash(db, user) != confirmation.cart_hash:
         raise DomainError(
             "CART_CHANGED",

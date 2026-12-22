@@ -51,11 +51,42 @@ class RestaurantMatch(RestaurantOut):
     )
 
 
+class Relaxed(BaseModel):
+    preference: str = Field(description="budget, delivery time, spice level, cuisine, dish or rating")
+    asked: str = Field(description="What the user asked for, e.g. 'up to Rs 150'")
+    actual: str = Field(description="What this option gives instead, e.g. 'Rs 175'")
+
+
+class Alternative(BaseModel):
+    """A real dish that keeps some of the user's preferences and relaxes others."""
+
+    option: int
+    label: str = Field(description="e.g. 'Keep your budget', 'Best overall match'")
+    dish_id: str
+    dish_name: str
+    restaurant_id: str
+    restaurant_name: str
+    price: int
+    eta_minutes: int
+    spice_level: int
+    rating: float
+    kept: list[str] = Field(description="Preferences this option meets exactly")
+    relaxed: list[Relaxed] = Field(description="Preferences it misses; the user must agree to these")
+
+
 class SearchResult(BaseModel):
     city: str
     count: int
     restaurants: list[RestaurantMatch]
     note: str
+    alternatives: list[Alternative] = Field(
+        default_factory=list,
+        description="Only when nothing matched: nearest real options. Show them and ask; never add one unasked.",
+    )
+    never_relaxed: list[str] = Field(default_factory=list)
+    cannot_be_met: list[str] = Field(
+        default_factory=list, description="Preferences no safe dish in the user's city meets, whatever else is relaxed"
+    )
 
 
 class MenuResult(BaseModel):
