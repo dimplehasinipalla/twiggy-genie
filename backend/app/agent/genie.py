@@ -363,7 +363,8 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
             ok, data = result.ok, result.data
             gate.record_tool(name, ok, data)
         stats["tools_ms"] += (time.perf_counter() - t0) * 1000
-        events.append({"type": "tool_result", "id": call_id, "name": name, "ok": ok, "data": data})
+        ms = round((time.perf_counter() - t0) * 1000)
+        events.append({"type": "tool_result", "id": call_id, "name": name, "ok": ok, "data": data, "ms": ms})
         if ok and name in ("add_to_cart", "update_cart_item", "clear_cart", "view_cart"):
             events.append({"type": "cart", "cart": data})
         if ok and name == "preview_order":
@@ -375,7 +376,16 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
     # --- Shortcuts: steps that need no LLM call (see agent/shortcuts.py) ---
     reply: str | None = None
     used_shortcut = False
-    if gate.preview_id and gate.preview_turn < gate.turn and is_affirmative(message):
+    last_reply = next((m.get("content") or "" for m in reversed(chat.messages) if m["role"] == "assistant"), "")
+    card = shortcuts.card_add_request(message)
+    # A plain yes is handled in code only when Genie's last message asked about placing the order.
+    # A yes to any other question ("It's spicy. Want me to swap it?") goes to the model.
+    if (
+        gate.preview_id
+        and gate.preview_turn < gate.turn
+        and is_affirmative(message)
+        and shortcuts.asked_to_place(last_reply)
+    ):
         args = {"confirmation_id": gate.preview_id}
         if gate.check("place_order", dict(args)) is None:
             yield {"type": "status", "text": STATUS["place_order"]}
@@ -408,6 +418,21 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                     used_shortcut = True
         else:
             stats["tool_calls"] -= 1  # not a shortcut after all: the model takes over
+    elif card is not None:
+        # "Add" on a recommendation card: add that exact dish and show the preview. If the add
+        # fails (another restaurant's cart, say), the model explains and asks.
+        qty, dish_id = card
+        yield {"type": "status", "text": STATUS["add_to_cart"]}
+        ok, data, events = await run_tool("add_to_cart", {"dish_id": dish_id, "quantity": qty}, "shortcut_add")
+        for e in events:
+            yield e
+        if ok:
+            ok, preview, events = await run_tool("preview_order", {}, "shortcut_preview")
+            for e in events:
+                yield e
+            if ok:
+                reply = shortcuts.preview_reply(preview, added=True)
+                used_shortcut = True
     if reply is not None:
         yield {"type": "text", "delta": reply}
         history.append({"role": "assistant", "content": reply})

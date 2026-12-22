@@ -688,3 +688,43 @@ def test_real_client_can_be_built():
 
     client = make_client(LLMConfig("http://127.0.0.1:9/v1", "x", "m", 0, 0))
     assert client.timeout == 30 and client.max_retries == 3
+
+
+def test_yes_to_a_different_question_does_not_place_the_order(client):
+    """After a preview, Genie asks something else ("want me to swap it?"); "yes" answers that,
+    so the code shortcut must not place the old preview: the model decides."""
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+            "1 x Masala Dosa, Rs 343. Shall I place this order?",
+            "It's quite spicy (4/5). Want me to swap it for a milder dosa?",
+            "Sure, which one would you like instead?",
+        ]
+    )
+    sid = turn(token, "a masala dosa", llm)[0]["session_id"]
+    turn(token, "is it spicy?", llm, sid)
+    events = turn(token, "yes", llm, sid)
+    assert not results(events, "place_order") and orders_of(token) == 0
+    assert events[-1]["llm_calls"] == 1 and not events[-1]["timings"]["shortcut"]
+
+
+def test_card_add_adds_that_dish_and_previews_without_the_model(client):
+    token = eval_token(client, diet="nonveg")
+    events = turn(token, "Add 2 × Mysore Masala Dosa from Chaat Hub 1 [D0001]", FakeLLM([]))
+    assert results(events, "add_to_cart")[0]["ok"] and results(events, "preview_order")[0]["ok"]
+    done = events[-1]
+    assert done["llm_calls"] == 0 and done["reply"].startswith("Added to your cart: 2 x Mysore Masala Dosa")
+    assert all("ms" in e for e in events if e["type"] == "tool_result")
+
+
+def test_shortcut_parsers():
+    from app.agent.shortcuts import asked_to_place, card_add_request
+
+    assert card_add_request("Add 1 × Pani Puri (Regular) from Urban Junction 109 [D1234]") == (1, "D1234")
+    assert card_add_request("add 3 x Dosa [d0001]") == (3, "D0001")
+    assert card_add_request("Add a dosa") is None and card_add_request("Add 50 × X [D0001]") is None
+    assert asked_to_place("Total Rs 343. Shall I place this order?")
+    assert asked_to_place("Order kar doon? Rs 343 total.")
+    assert not asked_to_place("Want me to swap it for something milder?")
+    assert not asked_to_place("Your order is placed.")

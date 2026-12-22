@@ -33,15 +33,34 @@ def quantity_request(message: str) -> int | None:
     return n if 1 <= n <= 20 else None
 
 
+_CARD_ADD = re.compile(r"^add (\d{1,2}) [x×] .+ \[(D\d{4})\]$", re.IGNORECASE)
+
+
+def card_add_request(message: str) -> tuple[int, str] | None:
+    """(quantity, dish_id) for the message an "Add" button sends: 'Add 1 × Pani Puri from X [D1234]'."""
+    match = _CARD_ADD.match((message or "").strip())
+    if not match:
+        return None
+    qty = int(match.group(1))
+    return (qty, match.group(2).upper()) if 1 <= qty <= 20 else None
+
+
+def asked_to_place(reply: str) -> bool:
+    """Did Genie's last message ask whether to place the order (so a plain yes answers that)?"""
+    text = (reply or "").lower()
+    return "?" in text and ("place" in text or "order karu" in text or "order kar" in text)
+
+
 def _money(n: int) -> str:
     return f"Rs {n:,}"
 
 
-def preview_reply(preview: dict) -> str:
+def preview_reply(preview: dict, added: bool = False) -> str:
     cart = preview["cart"]
     items = ", ".join(f"{i['quantity']} x {i['name']}" for i in cart["items"])
     text = (
-        f"Updated: {items} from {cart['restaurant_name']}. Total {_money(cart['total'])}, "
+        f"{'Added to your cart' if added else 'Updated'}: {items} from {cart['restaurant_name']}. "
+        f"Total {_money(cart['total'])}, "
         f"arriving in about {cart['eta_minutes']} min. Shall I place this order?"
     )
     if preview.get("requires_high_value_confirmation"):
