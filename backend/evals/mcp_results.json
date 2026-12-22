@@ -4,7 +4,7 @@
   "what": "No token or a wrong token gets HTTP 401",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "name": "tool_contract",
@@ -60,7 +60,7 @@
   "what": "Another city's menu is browse-only; its dishes are refused with local suggestions",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.4
  },
  {
   "name": "closed_refused",
@@ -109,14 +109,14 @@
   "what": "The same confirmation can't place a second order",
   "passed": true,
   "detail": "",
-  "seconds": 0.5
+  "seconds": 0.6
  },
  {
   "name": "newest_preview_only",
   "what": "After a second preview, the first confirmation can't be used",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.7
  },
  {
   "name": "high_value_two_stages",
