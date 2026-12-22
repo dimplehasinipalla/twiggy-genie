@@ -146,3 +146,34 @@ def test_words_that_are_in_names_still_narrow_the_search(client):
     assert names and all("veg" in n and "biryani" in n for n in names)
     # A real dish word that no menu has still finds nothing; only the meal word is ignored.
     assert search(client, token, query="sushi lunch")["count"] == 0
+
+
+JAIN_LUNCH_CALL = {"max_spice": 1, "query": "jain", "cuisine": "North Indian", "veg_only": True}
+
+
+def test_genie_drops_a_cuisine_the_user_never_asked_for(client):
+    """Eval #2 on the live site: the model added cuisine 'North Indian' to 'a light jain lunch',
+    which matched nothing in Mumbai and turned a normal request into 'which would you prefer?'."""
+    token = eval_token(client, diet="jain", allergens=[], city="Mumbai")
+    llm = FakeLLM([[("search_restaurants", JAIN_LUNCH_CALL)], "Here are light Jain lunches."])
+    events = turn(token, "get me a light jain lunch", llm)
+    found = results(events, "search_restaurants")[0]["data"]
+    assert found["count"] > 0 and not found.get("alternatives")
+    assert "without cuisine 'North Indian'" in found["note"]
+    call = next(e for e in events if e["type"] == "tool_call")
+    assert "cuisine" not in call["arguments"]  # the trace shows the search that really ran
+    with SessionLocal() as db:
+        user = user_from_token(db, token)
+        for r in found["restaurants"]:
+            for d in r["matching_dishes"]:
+                assert not dish_violations(user, db.get(Dish, d["id"]))  # still Jain-safe
+                assert d["spice_level"] <= 1  # the user's own "light" still applies
+
+
+def test_genie_keeps_a_cuisine_the_user_asked_for(client):
+    """If the user named the cuisine, an empty search stays empty and they choose an alternative."""
+    token = eval_token(client, diet="jain", allergens=[], city="Mumbai")
+    llm = FakeLLM([[("search_restaurants", JAIN_LUNCH_CALL)], "Which would you prefer?"])
+    events = turn(token, "a light north indian jain lunch", llm)
+    found = results(events, "search_restaurants")[0]["data"]
+    assert found["count"] == 0 and found["alternatives"]

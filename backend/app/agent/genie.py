@@ -339,6 +339,14 @@ async def run_turn(
         yield event
 
 
+def _user_named_cuisine(cuisine: str, history: list[dict]) -> bool:
+    """Did the user mention this cuisine anywhere in the chat? ("north" for North Indian,
+    "dessert" for Desserts, "biryani" for Biryani.)"""
+    key = cuisine.lower().split()[0].rstrip("s") if cuisine.strip() else ""
+    texts = " ".join(m["content"].lower() for m in history if m.get("role") == "user" and isinstance(m.get("content"), str))
+    return bool(key) and key in texts
+
+
 async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> AsyncIterator[dict]:
     started = time.perf_counter()
     db_timer = timing.start()
@@ -361,6 +369,23 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
         else:
             result = await tools.call(name, args)
             ok, data = result.ok, result.data
+            # The model sometimes adds a cuisine the user never asked for ("a light jain lunch" ->
+            # North Indian). If that alone empties the search, drop it once: the user's own
+            # preferences, and every diet and allergen rule, still apply in full.
+            cuisine = args.get("cuisine")
+            if (
+                name == "search_restaurants" and ok and isinstance(data, dict) and not data.get("count")
+                and cuisine and not _user_named_cuisine(str(cuisine), history)
+            ):
+                wider = {k: v for k, v in args.items() if k != "cuisine"}
+                retry = await tools.call(name, wider)
+                if retry.ok and retry.data.get("count"):
+                    data = dict(retry.data)
+                    data["note"] = (
+                        f"Searched without cuisine '{cuisine}': the user didn't ask for it and it matched nothing. "
+                        + data.get("note", "")
+                    )
+                    events[0]["arguments"] = wider
             gate.record_tool(name, ok, data)
         stats["tools_ms"] += (time.perf_counter() - t0) * 1000
         ms = round((time.perf_counter() - t0) * 1000)
