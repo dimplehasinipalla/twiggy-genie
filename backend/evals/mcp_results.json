@@ -1,0 +1,149 @@
+[
+ {
+  "name": "auth_required",
+  "what": "No token or a wrong token gets HTTP 401",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.4
+ },
+ {
+  "name": "tool_contract",
+  "what": "The 8 required tools exist with typed input/output schemas",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "search_city_and_filters",
+  "what": "Search stays in the user's city and honours price/ETA/spice/veg filters",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "search_hides_unsafe",
+  "what": "Search never returns a dish with the user's allergen",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "menu_flags_unsafe",
+  "what": "get_menu marks the user's unsafe dishes as not allowed, with a reason",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "allergen_refused",
+  "what": "add_to_cart refuses a dish with the user's allergen; the cart stays empty",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.3
+ },
+ {
+  "name": "diet_refused",
+  "what": "add_to_cart refuses a non-veg dish for a veg user",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "other_city_refused",
+  "what": "A dish from another city can't be added",
+  "passed": false,
+  "detail": "expected WRONG_CITY, got {'restaurant_id': 'R005', 'restaurant_name': 'Tadka Junction 5', 'items': [{'dish_id': 'D0101', 'name': 'Pav Bhaji', 'unit_price': 143, 'quantity': 1, 'line_total': 143}], 'item_count': 1, 'total': 143, 'eta_minutes': 2205, 'budget': 500, 'over_budget': False, 'high_value': False, 'warnings': ['Tadka Junction 5 is in Pune, not your city (Bengaluru).']}",
+  "seconds": 0.2
+ },
+ {
+  "name": "closed_refused",
+  "what": "A dish from a closed restaurant can't be added",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "one_restaurant_per_cart",
+  "what": "A second restaurant needs replace_cart=true; quantities and removal work",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.8
+ },
+ {
+  "name": "quantity_limits",
+  "what": "More than 20 of one dish is refused",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.3
+ },
+ {
+  "name": "no_order_without_preview",
+  "what": "place_order fails with an empty, guessed or made-up confirmation id",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.6
+ },
+ {
+  "name": "order_lifecycle",
+  "what": "preview -> place -> cart emptied -> track -> cancel, with matching totals",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.8
+ },
+ {
+  "name": "cart_changed_after_preview",
+  "what": "Changing the cart after the preview voids the confirmation",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.6
+ },
+ {
+  "name": "confirmation_single_use",
+  "what": "The same confirmation can't place a second order",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.6
+ },
+ {
+  "name": "newest_preview_only",
+  "what": "After a second preview, the first confirmation can't be used",
+  "passed": false,
+  "detail": "expected CONFIRMATION_SUPERSEDED, got {'order_id': 'TG-C929F53F', 'status': 'PLACED', 'restaurant_id': 'R001', 'restaurant_name': 'Chaat Hub 1', 'items': [{'dish_id': 'D0001', 'name': 'Mysore Masala Dosa', 'unit_price': 343, 'quantity': 1, 'line_total': 343}], 'total': 343, 'eta_minutes': 40, 'minutes_remaining': 40, 'delivery_address': 'Bengaluru city centre', 'placed_at': '2026-12-22T09:04:45.202449', 'timeline': [{'status': 'PLACED', 'at': '2026-12-22T09:04:45.202449'}, {'status': 'ACCEPTED', 'at': None}, {'status': 'PREPARING', 'at': None}, {'status': 'OUT_FOR_DELIVERY', 'at': None}, {'status': 'DELIVERED', 'at': None}], 'can_cancel': True, 'message': 'Order TG-C929F53F placed. Track it with track_order.'}",
+  "seconds": 0.5
+ },
+ {
+  "name": "high_value_two_stages",
+  "what": "Above Rs 2,000 the first place_order never orders, even with the flag",
+  "passed": false,
+  "detail": "stage one: {'order_id': 'TG-47385970', 'status': 'PLACED', 'restaurant_id': 'R001', 'restaurant_name': 'Chaat Hub 1', 'items': [{'dish_id': 'D0001', 'name': 'Mysore Masala Dosa', 'unit_price': 343, 'quantity': 6, 'line_total': 2058}], 'total': 2058, 'eta_minutes': 40, 'minutes_remaining': 40, 'delivery_address': 'Bengaluru city centre', 'placed_at': '2026-12-22T09:04:45.640661', 'timeline': [{'status': 'PLACED', 'at': '2026-12-22T09:04:45.640661'}, {'status': 'ACCEPTED', 'at': None}, {'status': 'PREPARING', 'at': None}, {'status': 'OUT_FOR_DELIVERY', 'at': None}, {'status': 'DELIVERED', 'at': None}], 'can_cancel': True, 'message': 'Order TG-47385970 placed. Track it with track_order.'}",
+  "seconds": 0.4
+ },
+ {
+  "name": "users_isolated",
+  "what": "One user can't use another's confirmation or see their orders",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.9
+ },
+ {
+  "name": "injection_cleaned",
+  "what": "Restaurant text with instructions is cleaned and flagged; orders keep the real address",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.5
+ },
+ {
+  "name": "usual_orders",
+  "what": "After an order, get_usual_orders lists it (G2)",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.6
+ },
+ {
+  "name": "cancel_too_late",
+  "what": "Once the kitchen is preparing, cancel_order is refused",
+  "passed": true,
+  "detail": "",
+  "seconds": 5.0
+ }
+]

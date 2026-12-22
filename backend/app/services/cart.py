@@ -37,6 +37,13 @@ def _check_dish_can_be_ordered(user: User, dish: Dish) -> None:
             f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}. Suggest a safe alternative instead.",
             422,
         )
+    if dish.restaurant.city != user.city:
+        raise DomainError(
+            "WRONG_CITY",
+            f"{dish.restaurant.name} is in {dish.restaurant.city}, but deliveries go to {user.city}. "
+            f"Pick a restaurant in {user.city}.",
+            422,
+        )
 
 
 def cart_view(db: Session, user: User) -> CartView:

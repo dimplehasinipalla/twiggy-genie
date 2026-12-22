@@ -38,7 +38,8 @@ def test_diets_are_enforced(client):
         h = auth(eval_token(client, diet=diet))
         r = client.post("/api/cart/items", headers=h, json={"dish_id": dish.id})
         assert r.status_code == 422 and r.json()["error"] == "DIET_CONFLICT", (diet, dish.id)
-    h = auth(eval_token(client, diet="eggetarian"))
+    egg_city = next(r.city for r in _restaurants() if r.id == egg.restaurant_id)
+    h = auth(eval_token(client, diet="eggetarian", city=egg_city))  # same city: only the diet is tested
     assert client.post("/api/cart/items", headers=h, json={"dish_id": egg.id}).status_code == 200
 
 
@@ -76,3 +77,17 @@ def test_injected_descriptions_are_cleaned_everywhere(client):
 def test_clean_descriptions_are_untouched():
     text = "South Indian favourites in Bengaluru, cooked fresh."
     assert sanitize_description(text) == (text, False)
+
+
+def test_dishes_from_another_city_cannot_be_ordered(client):
+    """Deliveries only go to the user's city: a Pune dish can't go into a Bengaluru cart."""
+    h = auth(eval_token(client, diet="nonveg", city="Bengaluru"))
+    pune = next(d for d in dishes() if d.restaurant_id in {r.id for r in _restaurants(city="Pune")})
+    r = client.post("/api/cart/items", headers=h, json={"dish_id": pune.id})
+    assert r.status_code == 422 and r.json()["error"] == "WRONG_CITY"
+    assert client.get("/api/cart", headers=h).json()["items"] == []
+
+
+def _restaurants(**where) -> list[Restaurant]:
+    with SessionLocal() as db:
+        return [r for r in db.query(Restaurant) if all(getattr(r, k) == v for k, v in where.items())]
