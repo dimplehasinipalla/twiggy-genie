@@ -79,7 +79,7 @@ def _as_user[T](ctx: Context, action: Callable[[Session, User], T]) -> T:
         try:
             return action(db, user)
         except DomainError as e:
-            raise ToolError(f"{e.code}: {e.message}") from e
+            raise ToolError(f"{e.code}: {e.agent_text}") from e
 
 
 # --- The eight required tools ------------------------------------------------------

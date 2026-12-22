@@ -209,7 +209,19 @@ def search_restaurants(
             )
         if cannot_be_met:
             note += f" No safe dish in {user.city} meets these at all: {', '.join(cannot_be_met)}; say so plainly."
-        ask = _ask(options, cannot_be_met, user.city)
+        if "budget" in cannot_be_met and options:
+            # Nothing at all costs that little: every option would cost more than the user asked
+            # for. Say what the lowest price is and ask before showing pricier dishes.
+            low = min(options, key=lambda o: (o.price, o.eta_minutes))
+            ask = (
+                f"Nothing in {user.city} that fits your diet and allergies costs Rs {max_price} or less; the lowest "
+                f"price is Rs {low.price} ({low.dish_name} from {low.restaurant_name}). "
+                f"Would you like to see options above Rs {max_price}?"
+            )
+            options = []
+            note += " Don't suggest any dish above the user's price until they say yes to this question."
+        else:
+            ask = _ask(options, cannot_be_met, user.city)
         note += f" End the reply with this question: {ask}"
     return SearchResult(
         city=user.city,

@@ -49,8 +49,13 @@ def test_the_review_example_gets_real_alternatives(client):
 def test_labels_are_honest(client):
     """'Keep your X' keeps X, and appears only when the best overall option gives X up."""
     token = eval_token(client, diet="veg", allergens=["peanut"], city="Hyderabad")
-    for params in [SPICY_VEG_CHEAP_FAST, {"query": "paneer tikka", "max_price": 120, "max_eta_minutes": 25}]:
+    # (Budgets some dish can meet: when none can, Genie asks before showing pricier dishes.)
+    for params in [
+        {"query": "paneer tikka", "max_price": 250, "max_eta_minutes": 25},
+        {"query": "paneer tikka", "max_price": 200, "max_eta_minutes": 20},
+    ]:
         options = search(client, token, **params)["alternatives"]
+        assert options
         best = options[-1]
         for o in options[:-1]:
             name = o["label"].removeprefix("Keep your ").removeprefix("Closest to your ")
@@ -179,31 +184,43 @@ def test_genie_keeps_a_cuisine_the_user_asked_for(client):
     assert found["count"] == 0 and found["alternatives"]
 
 
-def test_nothing_under_the_budget_offers_cheapest_and_fastest(client):
-    """Live testing: "two cheaper vegetarian options under Rs 150" in Chennai, where no safe dish
-    costs that little. Genie offered one dish and asked "which would you prefer?"."""
+def test_nothing_at_that_price_asks_before_showing_pricier_dishes(client):
+    """Live review: "two cheaper vegetarian options under Rs 150" in Chennai, where no dish that
+    fits costs that little. Genie offered Rs 272 and Rs 184 dishes, none cheaper than the Rs 184
+    already in the cart. Now it names the lowest price and asks before showing pricier dishes."""
     token = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai", budget=300)
     found = search(client, token, max_price=150)
     assert found["count"] == 0 and found["cannot_be_met"] == ["budget"]
-    options = found["alternatives"]
-    assert len(options) >= 2 and found["ask"] == "Which would you prefer?"
-    assert len({o["dish_id"] for o in options}) == len(options)
+    assert found["alternatives"] == []  # nothing pricier is shown unasked
 
     with SessionLocal() as db:
         user = user_from_token(db, token)
         safe = [
-            (d, r)
+            d
             for r in db.query(Restaurant).filter_by(city="Chennai", is_open=True)
             for d in r.dishes
             if not dish_violations(user, d) and d.veg_type == "veg"
         ]
-    lowest = min(d.price for d, _ in safe)
-    labels = {o["label"]: o for o in options}
-    cheapest = next(o for label, o in labels.items() if "cheapest" in label.lower())
-    assert cheapest["price"] == lowest  # really the cheapest safe dish in the city
-    assert any("fastest" in label.lower() for label in labels)
-    fastest = min(o["eta_minutes"] for o in options)
-    assert all(o["eta_minutes"] >= fastest for o in options)
+    lowest = min(d.price for d in safe)
+    assert f"costs Rs 150 or less; the lowest price is Rs {lowest}" in found["ask"]
+    assert found["ask"].endswith("Would you like to see options above Rs 150?")
+
+
+def test_genie_cannot_add_a_pricier_dish_before_the_user_agrees(client):
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    cheapest = min(
+        (d for r in search(client, token, max_price=400, limit=20)["restaurants"] for d in r["matching_dishes"]),
+        key=lambda d: d["price"],
+    )
+    llm = FakeLLM(
+        [
+            [("search_restaurants", {"max_price": 150}), ("add_to_cart", {"dish_id": cheapest["id"]})],
+            "Nothing costs that little here.",
+        ]
+    )
+    events = turn(token, "something under 150", llm)
+    add = results(events, "add_to_cart")[0]
+    assert not add["ok"] and "BLOCKED_BY_GENIE" in add["data"]
 
 
 def test_within_budget_option_relaxes_only_the_delivery_time(client):

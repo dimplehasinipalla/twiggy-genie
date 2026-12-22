@@ -613,11 +613,13 @@ async function changeQuantity(item, quantity) {
     if (err.code !== "NOT_CHANGED_OVER_LIMIT") return addProblem(err.message, null);
     // Over the limit the user set: the server kept the cart as it was. Say so in the cart, and
     // let the user raise the limit themselves if they really want this.
+    // The text is built here from the numbers only: server wording is never shown as it is.
     const m = err.message.match(/total Rs (\d+), Rs (\d+) above the Rs (\d+) limit/);
+    const change = quantity > item.quantity ? "Increasing the quantity" : "This change";
     state.cartNotice = m
-      ? { text: `${quantity} × ${item.name} would be ${rupees(+m[1])}, ${rupees(+m[2])} over your ${rupees(+m[3])} limit. Your cart is unchanged.`,
-          raiseTo: +m[1], retry: () => changeQuantity(item, quantity) }
-      : { text: "That would go over the limit you set. Your cart is unchanged." };
+      ? { text: `${change} would cost ${rupees(+m[1])}, exceeding your ${rupees(+m[3])} limit by ${rupees(+m[2])}. Your cart remains unchanged.`,
+          need: +m[1], retry: () => changeQuantity(item, quantity) }
+      : { text: "That change would go over the limit you set. Your cart remains unchanged." };
     renderCart(await api("/api/cart"));
   }
 }
@@ -628,6 +630,27 @@ async function setLimit(limit, then) {
     renderCart(await api("/api/cart/limit", { method: "PUT", body: { limit } }));
     if (then) await then();
   } catch (err) { addProblem(err.message, null); }
+}
+
+// Shown in the cart when a +/- press would go over the user's limit. Only the user changes the
+// limit: "Change budget" opens a field (pre-filled with what the change needs) and saving it
+// applies the change they asked for, if the new limit allows it.
+function limitNotice(cart) {
+  const n = state.cartNotice;
+  const keep = () => { state.cartNotice = null; renderCart(cart); };
+  const box = el("div", { class: "warn limit-notice", role: "status" }, el("div", {}, n.text));
+  if (n.editing) {
+    const input = el("input", { type: "number", min: "1", max: "100000", value: n.need || cart.spending_limit || cart.total, "aria-label": "New limit in rupees" });
+    box.append(el("div", { class: "notice-actions" }, el("span", {}, "New limit (Rs)"), input,
+      el("button", { type: "button", class: "mini", onclick: () => { const v = Number(input.value); if (v >= 1) setLimit(v, n.need && v >= n.need ? n.retry : null); } }, "Save"),
+      el("button", { type: "button", class: "mini", onclick: keep }, "Cancel")));
+    setTimeout(() => input.focus(), 0);
+  } else {
+    box.append(el("div", { class: "notice-actions" },
+      el("button", { type: "button", class: "mini", onclick: keep }, "Keep current cart"),
+      el("button", { type: "button", class: "mini", onclick: () => { n.editing = true; renderCart(cart); } }, "Change budget")));
+  }
+  return box;
 }
 
 function limitRow(cart) {
@@ -673,10 +696,7 @@ function renderCart(cart) {
     el("div", { class: "line total" }, el("span", {}, "Total"), el("span", {}, rupees(cart.total))),
     cart.eta_minutes ? el("div", { class: "muted small" }, `Arrives in about ${cart.eta_minutes} min`) : "",
     ...cart.warnings.map((w) => el("div", { class: "warn" }, w)),
-    state.cartNotice ? el("div", { class: "warn limit-notice" }, el("div", {}, state.cartNotice.text),
-      state.cartNotice.raiseTo ? el("div", { class: "notice-actions" },
-        el("button", { type: "button", class: "mini", onclick: () => { state.cartNotice = null; renderCart(cart); } }, "Keep my limit"),
-        el("button", { type: "button", class: "mini", onclick: () => { const n = state.cartNotice; setLimit(n.raiseTo, n.retry); } }, `Raise limit to ${rupees(state.cartNotice.raiseTo)}`)) : "") : "",
+    state.cartNotice ? limitNotice(cart) : "",
     limitRow(cart),
     el("div", { class: "cart-actions" },
       el("button", { type: "button", class: "primary", onclick: () => { closeDrawer(); send("Show me the order preview"); } }, "Preview order"),

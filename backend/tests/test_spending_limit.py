@@ -173,3 +173,38 @@ def test_quick_make_it_two_explains_the_limit_without_the_model(client):
     reply = "".join(e["delta"] for e in events if e["type"] == "text")
     assert f"Rs {dish['price'] * 2 - 300} over the Rs 300 limit you set" in reply and "raise your limit" in reply
     assert _lines(client, token) == [(dish["id"], 1)] and orders_of(token) == 0
+
+
+# --- What the customer sees -------------------------------------------------------------------
+
+
+def test_customer_messages_carry_no_agent_instructions(client):
+    """Live review: the web cart showed "Tell the user exactly that; change the limit only if
+    they ask (set_spending_limit)". REST errors (what the page shows) are for the customer;
+    the instructions for an AI agent go to MCP and Genie only."""
+    token, dish = _user_with_one_dish(client, limit=300)
+    message = _plus(client, token, dish, 2).json()["message"]
+    assert message.endswith("Your cart is unchanged.")
+    for internal in ("Tell the user", "set_spending_limit", "only if", "the user"):
+        assert internal not in message
+    ok, agent_text = call(client, token, "update_cart_item", dish_id=dish["id"], quantity=2)
+    assert not ok and "set_spending_limit" in agent_text  # an AI client still gets the hint
+
+
+def test_rest_error_messages_never_tell_an_agent_what_to_call(client):
+    import re
+
+    token = eval_token(client, diet="nonveg", city="Bengaluru")
+    errors = [
+        client.patch("/api/cart/items/D9999", headers=auth(token), json={"quantity": 2}),  # not in the cart
+        client.post("/api/orders", headers=auth(token), json={"confirmation_id": "cnf_nope"}),  # unknown id
+    ]
+    for r in errors:
+        assert r.status_code >= 400
+        message = r.json()["message"]
+        assert not re.search(r"\b(?:call|preview_order|add_to_cart|replace_cart|update_cart_item)\b", message), message
+
+
+def test_web_files_are_rechecked_after_a_deploy(client):
+    for path in ("/", "/app.js", "/style.css"):
+        assert client.get(path).headers["cache-control"] == "no-cache"

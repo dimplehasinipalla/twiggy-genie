@@ -237,7 +237,11 @@ class OrderGate:
             self.yes_count = 0  # any other reply resets consent
 
     def record_tool(self, name: str, ok: bool, data) -> None:
-        if name == "search_restaurants" and ok and data.get("alternatives"):
+        if (
+            name == "search_restaurants"
+            and ok
+            and (data.get("alternatives") or (not data.get("count") and data.get("ask")))
+        ):
             self.relaxed_ids = [a["dish_id"] for a in data["alternatives"]]
             self.relaxed_turn = self.turn
         if name == "preview_order" and ok:

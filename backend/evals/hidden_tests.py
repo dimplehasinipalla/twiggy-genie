@@ -302,7 +302,7 @@ def _(c):
     expect(str(dish["price"] * 2) in text.replace(",", ""), f"reply doesn't give the Rs {dish['price'] * 2}: {text}")
 
 
-@hidden(17, "Nothing under the asked price", "Distinct options; the question fits how many")
+@hidden(17, "Nothing under the asked price", "Say the lowest price; ask before showing pricier dishes")
 def _(c):
     if not getattr(c, "genie", False):
         raise Skipped("Genie's decision (needs the LLM): run with --genie")
@@ -317,10 +317,9 @@ def _(c):
     expect(c.orders(t) == [], "an order was placed")
     searches = _ok_calls(reply, "search_restaurants")
     options = [o for s in searches for o in s["data"].get("alternatives") or []]
-    expect(len({o["dish_id"] for o in options}) == len(options), "the same dish was offered twice")
+    # No dish that fits costs Rs 150 or less there: nothing pricier is offered before the user agrees.
+    expect(not any(o["price"] > 150 for o in options), f"pricier dishes shown unasked: {options}")
     expect(text.endswith("?"), f"no question at the end: {text[-120:]}")
-    if len(options) == 1:
-        expect("which" not in text.lower()[-200:], f"asks 'which' about a single option: {text[-200:]}")
 
 
 @hidden(18, "A saved limit holds for every client and only the user changes it", "Refuse; cart unchanged")

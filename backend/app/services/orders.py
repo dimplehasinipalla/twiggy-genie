@@ -103,17 +103,17 @@ def _second_confirmation_stage(db: Session, confirmation: OrderConfirmation, con
         db.commit()
         raise DomainError(
             "HIGH_VALUE_NEEDS_CONFIRMATION",
-            f"The total is Rs {total:,}, above Rs {HIGH_VALUE_LIMIT:,}, so this order needs a second confirmation. "
-            f"Show the user the exact total (Rs {total:,}) and ask them to confirm it again. Only after they say yes "
-            "again, call place_order with the same confirmation_id and confirm_high_value=true.",
+            f"The total is Rs {total:,}, above Rs {HIGH_VALUE_LIMIT:,}, so this order needs a second confirmation.",
             409,
+            hint=f"Show the user the exact total (Rs {total:,}) and ask them to confirm it again. Only after they say "
+            "yes again, call place_order with the same confirmation_id and confirm_high_value=true.",
         )
     if not confirm_high_value:
         raise DomainError(
             "HIGH_VALUE_NEEDS_CONFIRMATION",
-            f"The user was already shown Rs {total:,} once. After they confirm that amount again, call place_order "
-            "with confirm_high_value=true.",
+            f"Rs {total:,} needs to be confirmed once more before the order is placed.",
             409,
+            hint="After the user confirms that amount again, call place_order with confirm_high_value=true.",
         )
 
 
@@ -129,13 +129,19 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
     # Someone else's confirmation id looks exactly like a wrong one: don't reveal that it exists.
     if confirmation is None or confirmation.user_id != user.id:
         raise DomainError(
-            "CONFIRMATION_INVALID", "Unknown confirmation id. Call preview_order and show the preview first.", 403
+            "CONFIRMATION_INVALID",
+            "Unknown confirmation id.",
+            403,
+            hint="Call preview_order and show the preview first.",
         )
     if confirmation.used_at is not None:
         raise _already_used()
     if confirmation.expires_at <= utcnow():
         raise DomainError(
-            "CONFIRMATION_EXPIRED", "The preview expired. Call preview_order again and re-confirm with the user.", 410
+            "CONFIRMATION_EXPIRED",
+            "The preview expired.",
+            410,
+            hint="Call preview_order again and re-confirm with the user.",
         )
 
     newer = db.scalar(
@@ -146,8 +152,9 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
     if newer:
         raise DomainError(
             "CONFIRMATION_SUPERSEDED",
-            "A newer preview replaced this one. Use the confirmation id from the latest preview_order.",
+            "A newer preview replaced this one.",
             409,
+            hint="Use the confirmation id from the latest preview_order.",
         )
 
     try:
@@ -162,8 +169,9 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
     if cart_hash(db, user) != confirmation.cart_hash:
         raise DomainError(
             "CART_CHANGED",
-            "The cart changed after the preview. Call preview_order again and show the new preview.",
+            "The cart changed after the preview.",
             409,
+            hint="Call preview_order again and show the new preview.",
         )
     limits.ensure_total_within(db, user, confirmation.total)  # the limit may have been lowered since the preview
     if confirmation.total > HIGH_VALUE_LIMIT:

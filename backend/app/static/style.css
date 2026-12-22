@@ -255,7 +255,8 @@ legend { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 0 4px;
 .limit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--ink-2); }
 .limit-row span { flex: 1 1 auto; }
 .limit-row input { width: 90px; padding: 3px 8px; font-size: 12.5px; }
-.limit-notice .notice-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.limit-notice .notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.limit-notice input { width: 90px; padding: 3px 8px; font-size: 12.5px; }
 .cart-actions button { flex: 1; font-size: 13px; padding: 7px 10px; }
 .warn { color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; margin-top: 6px; }
 .steps { list-style: none; padding: 0; margin: 10px 0 0; }

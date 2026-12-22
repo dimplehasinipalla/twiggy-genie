@@ -35,8 +35,9 @@ def _check_dish_can_be_ordered(db: Session, user: User, dish: Dish) -> None:
         code = "ALLERGEN_CONFLICT" if any("allergic" in r for r in reasons) else "DIET_CONFLICT"
         raise DomainError(
             code,
-            f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}. Suggest an alternative that fits instead.",
+            f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}.",
             422,
+            hint="Suggest an alternative that fits instead.",
         )
     if dish.restaurant.city != user.city:
         from app.services.catalog import similar_in_city
@@ -121,7 +122,9 @@ def cart_hash(db: Session, user: User) -> str:
 
 def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replace_cart: bool = False) -> CartView:
     if quantity < 1:
-        raise DomainError("BAD_QUANTITY", "quantity must be at least 1. Use update_cart_item to reduce or remove.")
+        raise DomainError(
+            "BAD_QUANTITY", "Quantity must be at least 1.", hint="Use update_cart_item to reduce or remove."
+        )
     dish = db.scalar(select(Dish).where(Dish.id == dish_id.strip().upper()).options(selectinload(Dish.restaurant)))
     if dish is None:
         raise not_found("dish", dish_id)
@@ -132,9 +135,9 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
     if other and not replace_cart:
         raise DomainError(
             "DIFFERENT_RESTAURANT",
-            f"The cart has items from {other[0].dish.restaurant.name}. A cart holds one restaurant at a time; "
-            "ask the user, then call again with replace_cart=true to empty it first.",
+            f"The cart has items from {other[0].dish.restaurant.name}. A cart holds one restaurant at a time.",
             409,
+            hint="Ask the user, then call again with replace_cart=true to empty it first.",
         )
     kept = [] if other else lines  # replace_cart empties the cart first
     existing = next((li for li in kept if li.dish_id == dish.id), None)
@@ -164,7 +167,7 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> Ca
         raise DomainError("BAD_QUANTITY", f"quantity must be between 0 and {MAX_QTY_PER_ITEM}.")
     line = db.scalar(select(CartItem).where(CartItem.user_id == user.id, CartItem.dish_id == dish_id.strip().upper()))
     if line is None:
-        raise DomainError("NOT_IN_CART", f"{dish_id} is not in the cart. Use add_to_cart to add it.", 404)
+        raise DomainError("NOT_IN_CART", f"{dish_id} is not in the cart.", 404, hint="Use add_to_cart to add it.")
     lines = _lines(db, user)
     old_total = _total(lines)
     new_total = old_total - line.dish.price * line.quantity + line.dish.price * quantity

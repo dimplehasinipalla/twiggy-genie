@@ -75,5 +75,16 @@ def health(db: DbSession) -> dict:
     }
 
 
+class FreshStaticFiles(StaticFiles):
+    """The web app's files, re-checked by the browser on every load ("no-cache" still uses the
+    ETag, so an unchanged file costs a 304). Without it a browser could keep running an old
+    app.js against a newer server after a deploy."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Genie web app. Mounted last, so every API route above takes precedence.
-app.mount("/", StaticFiles(directory=BASE_DIR / "app" / "static", html=True), name="genie")
+app.mount("/", FreshStaticFiles(directory=BASE_DIR / "app" / "static", html=True), name="genie")

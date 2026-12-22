@@ -41,21 +41,18 @@ def clear_in_transaction(db: Session, user: User) -> None:
     db.execute(delete(SpendingLimit).where(SpendingLimit.user_id == user.id))
 
 
-def over_limit_message(what: str, total: int, limit: int, kept: str, old_total: int) -> str:
-    return (
-        f"{what} would make the total Rs {total}, Rs {total - limit} above the Rs {limit} limit the user set. "
-        f"The cart is unchanged ({kept}, total Rs {old_total}). Tell the user exactly that; change the limit "
-        "only if they ask (set_spending_limit)."
-    )
-
-
 def ensure_change_within(db: Session, user: User, what: str, new_total: int, old_total: int, kept: str) -> None:
     """Refuse a cart change that takes the total over the limit. Changes that lower it are fine."""
     limit = get_limit(db, user)
     if limit is None or new_total <= limit or new_total <= old_total:
         return
     raise DomainError(
-        "NOT_CHANGED_OVER_LIMIT", over_limit_message(what, new_total, limit, kept or "empty", old_total), 409
+        "NOT_CHANGED_OVER_LIMIT",
+        f"{what} would make the total Rs {new_total}, Rs {new_total - limit} above the Rs {limit} limit you set. "
+        "Your cart is unchanged.",
+        409,
+        hint=f"(Cart: {kept or 'empty'}, total Rs {old_total}.) Tell the user exactly that; change the limit only "
+        "if they ask for it (set_spending_limit).",
     )
 
 
@@ -65,7 +62,7 @@ def ensure_total_within(db: Session, user: User, total: int) -> None:
     if limit is not None and total > limit:
         raise DomainError(
             "OVER_SPENDING_LIMIT",
-            f"The cart total Rs {total} is Rs {total - limit} above the Rs {limit} limit the user set. "
-            "Reduce the cart, or ask the user whether to raise the limit.",
+            f"The cart total Rs {total} is Rs {total - limit} above the Rs {limit} limit you set.",
             409,
+            hint="Reduce the cart, or ask the user whether to raise the limit.",
         )

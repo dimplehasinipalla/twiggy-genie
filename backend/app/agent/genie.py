@@ -180,7 +180,9 @@ def _slim(name: str, data: Any) -> Any:
         # untrusted text and don't help choose; get_menu shows the cleaned one.
         return {
             "city": data["city"],
+            "count": data["count"],
             "note": data["note"],
+            **({"ask": data["ask"]} if data.get("ask") else {}),
             "more_restaurants": max(0, len(data["restaurants"]) - SEARCH_SHOWN),
             "restaurants": [
                 {
