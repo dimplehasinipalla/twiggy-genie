@@ -1,5 +1,6 @@
 """FastAPI application: the Twiggy Commerce API, the /mcp endpoint and (later) the Genie chat."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from app.config import BASE_DIR, CORS_ORIGINS
 from app.db import Base, SessionLocal, engine
 from app.deps import DbSession
 from app.errors import DomainError
+from app.keepalive import keep_awake, keepalive_url
 from app.mcp_server import MCPEndpoint, mcp
 from app.models import Dish, Restaurant
 from app.routers import auth, chat, commerce
@@ -28,9 +30,16 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed(db)
+    # Free Render instances sleep after 15 idle minutes; ping ourselves so /mcp stays fast.
+    url = keepalive_url()
+    pinger = asyncio.create_task(keep_awake(url)) if url else None
     # The MCP session manager must run for the whole life of the app.
-    async with mcp.session_manager.run():
-        yield
+    try:
+        async with mcp.session_manager.run():
+            yield
+    finally:
+        if pinger:
+            pinger.cancel()
 
 
 app = FastAPI(title="Twiggy Commerce API", version="0.1.0", lifespan=lifespan)
