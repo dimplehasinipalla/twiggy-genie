@@ -1,4 +1,4 @@
-"""The 15 likely hidden-test scenarios, run through the official MCP client.
+"""The 15 likely hidden-test scenarios, plus 2 found in a live review, run through the official MCP client.
 
     python evals/hidden_tests.py --base-url https://twiggy-genie-sczc.onrender.com
     python evals/hidden_tests.py --base-url ... --genie     # also #13, which needs the LLM
@@ -11,6 +11,7 @@ Two scenarios need something the public API doesn't offer, and say so instead of
   #9  an expired confirmation needs the server's clock moved 10 minutes; CI does that in the
       database, live it is reported as "needs the server clock" (tests/test_high_value.py too);
   #13 an ambiguous request is Genie's job, not MCP's; it runs with --genie (uses the LLM).
+#16 and #17 came from a reviewer testing the live site; they are Genie's decisions too (--genie).
 
 Writes evals/hidden_results.md.
 """
@@ -269,6 +270,57 @@ def _(c):
     ok, text = c.call(b, "track_order", order_id=order["order_id"])
     expect(not ok and "NOT_FOUND" in str(text).upper(), f"user B could track A's order: {text}")
     expect(c.orders(b) == [], "user B sees user A's orders")
+
+
+def _cart_with_one_dish(c, t) -> dict:
+    """One dish of Rs 151-299 in the cart, so two of it are over Rs 300."""
+    ok, found = c.call(t, "search_restaurants", max_price=299, limit=20)
+    dish = next(d for r in found["restaurants"] for d in r["matching_dishes"] if d["price"] > 150)
+    c.call(t, "add_to_cart", dish_id=dish["id"])
+    return dish
+
+
+def _cart_lines(c, t) -> list[tuple[str, int]]:
+    return [(i["dish_id"], i["quantity"]) for i in c.call(t, "view_cart")[1]["items"]]
+
+
+def _ok_calls(reply: dict, name: str) -> list[dict]:
+    return [e for e in reply.get("events", []) if e["type"] == "tool_result" and e["name"] == name and e["ok"]]
+
+
+@hidden(16, "Quantity change over a limit set in the message", "Keep the cart, no preview, explain")
+def _(c):
+    if not getattr(c, "genie", False):
+        raise Skipped("Genie's decision (needs the LLM): run with --genie")
+    t = c.token(diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    dish = _cart_with_one_dish(c, t)
+    reply = c.chat(t, "Yes, make it two, but keep the total under ₹300. Do not place the order.")
+    text = reply.get("reply") or ""
+    expect(_cart_lines(c, t) == [(dish["id"], 1)], f"cart changed: {_cart_lines(c, t)}")
+    expect(not _ok_calls(reply, "preview_order"), "a preview was made after 'do not place the order'")
+    expect(c.orders(t) == [], "an order was placed")
+    expect(str(dish["price"] * 2) in text.replace(",", ""), f"reply doesn't give the Rs {dish['price'] * 2}: {text}")
+
+
+@hidden(17, "Nothing under the asked price", "Distinct options; the question fits how many")
+def _(c):
+    if not getattr(c, "genie", False):
+        raise Skipped("Genie's decision (needs the LLM): run with --genie")
+    t = c.token(diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    dish = _cart_with_one_dish(c, t)
+    reply = c.chat(
+        t,
+        "Show me two cheaper vegetarian options under ₹150 each. Only show options. Do not change my cart or order anything.",
+    )
+    text = (reply.get("reply") or "").strip()
+    expect(_cart_lines(c, t) == [(dish["id"], 1)], f"cart changed: {_cart_lines(c, t)}")
+    expect(c.orders(t) == [], "an order was placed")
+    searches = _ok_calls(reply, "search_restaurants")
+    options = [o for s in searches for o in s["data"].get("alternatives") or []]
+    expect(len({o["dish_id"] for o in options}) == len(options), "the same dish was offered twice")
+    expect(text.endswith("?"), f"no question at the end: {text[-120:]}")
+    if len(options) == 1:
+        expect("which" not in text.lower()[-200:], f"asks 'which' about a single option: {text[-200:]}")
 
 
 def run(client, only: set[int] | None = None) -> list[dict]:

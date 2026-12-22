@@ -60,9 +60,16 @@ def preview_reply(preview: dict, added: bool = False) -> str:
     items = ", ".join(f"{i['quantity']} x {i['name']}" for i in cart["items"])
     text = (
         f"{'Added to your cart' if added else 'Updated'}: {items} from {cart['restaurant_name']}. "
-        f"Total {_money(cart['total'])}, "
-        f"arriving in about {cart['eta_minutes']} min. Shall I place this order?"
+        f"Total {_money(cart['total'])}, arriving in about {cart['eta_minutes']} min. "
     )
+    if cart.get("over_budget"):
+        over = cart["total"] - cart["budget"]
+        text += (
+            f"That's {_money(over)} above your usual budget of {_money(cart['budget'])}. "
+            "Shall I place it anyway, or would you like to change it?"
+        )
+    else:
+        text += "Shall I place this order?"
     if preview.get("requires_high_value_confirmation"):
         text += " (It's above Rs 2,000, so I'll ask you to confirm the amount once more.)"
     return text

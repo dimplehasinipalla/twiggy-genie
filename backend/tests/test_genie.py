@@ -611,7 +611,8 @@ def test_make_it_two_updates_and_previews_without_the_model(client):
     assert not results(events, "place_order") and orders_of(token) == 0
     done = events[-1]
     assert done["llm_calls"] == 0 and done["timings"]["shortcut"]
-    assert "2 x Mysore Masala Dosa" in done["reply"] and done["reply"].endswith("Shall I place this order?")
+    assert "2 x Mysore Masala Dosa" in done["reply"] and "above your usual budget of Rs 500" in done["reply"]
+    assert done["reply"].endswith("Shall I place it anyway, or would you like to change it?")
 
     placed = turn(token, "yes", llm, sid)  # a yes to the new preview places the new quantity
     assert results(placed, "place_order")[0]["ok"]
@@ -728,3 +729,22 @@ def test_shortcut_parsers():
     assert asked_to_place("Order kar doon? Rs 343 total.")
     assert not asked_to_place("Want me to swap it for something milder?")
     assert not asked_to_place("Your order is placed.")
+
+
+def test_a_yes_only_confirms_the_preview_in_genies_last_reply(client):
+    """Live review: after a refused change, an old "Yes, place it" button further up the chat
+    contradicted Genie's reply. Consent now only counts for the preview the last reply was about."""
+    token = eval_token(client, diet="nonveg")
+    place = [("place_order", {"confirmation_id": "{cid}"})]
+    events, llm, sid = _preview_then(token, "how spicy is it?", ["Quite mild."])
+    assert not results(events, "place_order")
+    llm.steps += [place, "Let me show it again first."]
+    later = turn(token, "yes", llm, sid)  # "yes" to a preview two replies back
+    blocked = results(later, "place_order")[0]
+    assert not blocked["ok"] and "no longer the latest" in blocked["data"]
+    assert orders_of(token) == 0
+
+    llm.steps += [[("preview_order", {})], "Here it is again. Place it?", place, "Placed!"]
+    turn(token, "show it again", llm, sid)
+    placed = turn(token, "yes", llm, sid)  # a yes right after a fresh preview works
+    assert results(placed, "place_order")[0]["ok"] and orders_of(token) == 1

@@ -84,6 +84,10 @@ class SearchResult(BaseModel):
         default_factory=list,
         description="Only when nothing matched: nearest real options. Show them and ask; never add one unasked.",
     )
+    ask: str = Field(
+        default="",
+        description="Only when nothing matched: the question to end the reply with (one option, several, or none)",
+    )
     never_relaxed: list[str] = Field(default_factory=list)
     cannot_be_met: list[str] = Field(
         default_factory=list, description="Preferences no safe dish in the user's city meets, whatever else is relaxed"

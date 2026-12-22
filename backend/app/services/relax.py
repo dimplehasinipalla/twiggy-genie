@@ -134,31 +134,63 @@ def alternatives(
     def rank(c: _Candidate):
         return (c.total, sum(v > 0 for v in c.misses.values()), -c.dish.rating, c.eta, c.dish.price)
 
-    # Best overall first. Then, for each preference the best option gives up, the best dish that
-    # keeps it ("Keep your budget"), or, if no dish can, the one that comes closest ("Closest to
-    # your delivery time"). Every option is then a real trade-off the user can choose between.
+    # Options, most useful first; each is a different dish and a real trade-off:
+    #   1. Within budget, slower delivery: keeps every preference but the delivery time.
+    #   2. "Keep your X": for each preference the best match gives up, the best dish that keeps it,
+    #      or, if no dish can, the one that comes closest ("Closest to your delivery time").
+    #   3. Cheapest and fastest: what the user can have for the least money, or soonest.
+    # The best overall match always comes last. Only `limit` options are shown.
     best = min(pool, key=rank)
     chosen = {best.dish.id}
     picks: list[tuple[str, _Candidate]] = []
+
+    def take(label: str, c: _Candidate | None) -> None:
+        if c is not None and c.dish.id not in chosen:
+            chosen.add(c.dish.id)
+            picks.append((label, c))
+
+    def only_misses(c: _Candidate, name: str) -> bool:
+        return c.misses[name] > 0 and all(v == 0 for n, v in c.misses.items() if n != name)
+
+    if (
+        "budget" in given
+        and "delivery time" in given
+        and "budget" not in cannot_be_met
+        and not only_misses(best, "delivery time")  # else the best match already is this option
+    ):
+        slower = [c for c in pool if only_misses(c, "delivery time") and c.dish.id not in chosen]
+        take("Within budget, slower delivery", min(slower, key=lambda c: (c.eta, rank(c)), default=None))
+    within_budget = bool(picks)  # then "Keep your budget" would only repeat it
+
     for name in given:
         if best.misses[name] == 0:
             continue  # the best option already keeps it
         if name in cannot_be_met:
             if name in ("cuisine", "dish"):
                 continue  # there is no "close" cuisine or dish
-            label = f"Closest to your {name}"
             closer = [c for c in pool if c.misses[name] < best.misses[name] and c.dish.id not in chosen]
-            if not closer:
-                continue  # the best option is already as close as anything gets
-            pick = min(closer, key=lambda c: (c.misses[name], rank(c)))
-        else:
-            label = f"Keep your {name}"
-            pick = min((c for c in pool if c.misses[name] == 0 and c.dish.id not in chosen), key=rank, default=None)
-            if pick is None:
-                continue
-        chosen.add(pick.dish.id)
-        picks.append((label, pick))
+            take(f"Closest to your {name}", min(closer, key=lambda c: (c.misses[name], rank(c)), default=None))
+        elif not (name == "budget" and within_budget):
+            keeps = (c for c in pool if c.misses[name] == 0 and c.dish.id not in chosen)
+            take(f"Keep your {name}", min(keeps, key=rank, default=None))
+
+    # Cheapest and fastest come from dishes that still match the food asked for, if any do.
+    relevant = [c for c in pool if not c.misses.get("dish") and not c.misses.get("cuisine")] or pool
+    lowest, soonest = min(c.dish.price for c in relevant), min(c.eta for c in relevant)
+    shown = [best] + [c for _, c in picks]
+    if not any(c.dish.price == lowest for c in shown):
+        take("Cheapest option", min((c for c in relevant if c.dish.price == lowest), key=rank))
+    shown = [best] + [c for _, c in picks]
+    if not any(c.eta == soonest for c in shown):
+        take("Fastest option", min((c for c in relevant if c.eta == soonest), key=rank))
+
     picks = picks[: limit - 1] + [("Best overall match", best)]
+    # Say which option is cheapest and which is fastest, when it has no label of its own for it.
+    for word, value, key in (("cheapest", lowest, lambda c: c.dish.price), ("fastest", soonest, lambda c: c.eta)):
+        if not any(word in label.lower() for label, _ in picks):
+            i = next((i for i, (_, c) in enumerate(picks) if key(c) == value), None)
+            if i is not None:
+                picks[i] = (f"{picks[i][0]} (also the {word})", picks[i][1])
 
     options: list[Alternative] = []
     for label, c in picks:

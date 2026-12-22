@@ -157,7 +157,7 @@ def _(c: Client):
         expect(r["city"] == "Bengaluru" and r["is_open"], f"alternative outside the city or closed: {a}")
         expect(d["veg_type"] == "veg" and "peanut" not in d["allergens"], f"alternative breaks a hard rule: {a}")
         expect(bool(a["relaxed"]), f"alternative relaxes nothing: {a}")
-    expect(res["alternatives"][-1]["label"] == "Best overall match", "no best overall option")
+    expect(res["alternatives"][-1]["label"].startswith("Best overall match"), "no best overall option")
 
 
 @scenario("menu_flags_unsafe", "get_menu marks the user's unsafe dishes as not allowed, with a reason")

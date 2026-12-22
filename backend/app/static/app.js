@@ -265,6 +265,8 @@ function summarize(name, ok, data) {
   if (!ok) {
     const text = String(data).replace(/^Error executing tool \w+: /, "");
     if (text.startsWith("BLOCKED_BY_GENIE")) return "Stopped by a safety check";
+    const limit = text.match(/^NOT_CHANGED_OVER_LIMIT: .*?total Rs (\d+).*?Rs (\d+) limit/);
+    if (limit) return `Kept as is: Rs ${limit[1]} is over your Rs ${limit[2]} limit`;
     const code = text.match(/\b[A-Z][A-Z_]{4,}\b/);
     return code ? pretty(code[0]).toLowerCase() : "didn't work";
   }
@@ -376,7 +378,7 @@ function renderRecs(search, args) {
 }
 
 function renderAlternatives(search) {
-  const box = el("section", { class: "recs", "aria-label": "Options" }, el("div", { class: "recs-title" }, "Closest options: you choose what to change"));
+  const box = el("section", { class: "recs", "aria-label": "Options" }, el("div", { class: "recs-title" }, search.alternatives.length === 1 ? "Closest option: it's your choice" : "Closest options: you choose what to change"));
   for (const o of search.alternatives) {
     const why = el("table", { class: "why" }, el("caption", {}, "What changes"),
       ...o.kept.map((k) => el("tr", {}, el("td", {}, `Your ${k}`), el("td", { class: "yes" }, "✅ Kept"))),
@@ -404,6 +406,25 @@ function renderPreview(p) {
       el("button", { type: "button", onclick: () => $("#chat-input").focus() }, "Change something"))));
 }
 
+// Only the preview in Genie's latest reply can be confirmed (the server enforces the same rule),
+// so older preview cards are locked, with a note saying why, as soon as anything else happens.
+function lockPreviews(note) {
+  document.querySelectorAll(".preview-card:not(.stale)").forEach((card) => {
+    card.classList.add("stale");
+    card.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    if (note) card.append(el("div", { class: "stale-note" }, note));
+  });
+}
+
+function renderHighValueConfirm(total) {
+  $("#messages").append(el("section", { class: "preview-card", "aria-label": "Confirm the amount" },
+    el("h3", {}, `Confirm the amount: ${rupees(total)}`),
+    el("div", { class: "meta" }, "Orders above Rs 2,000 need a second yes."),
+    el("div", { class: "actions" },
+      el("button", { class: "primary", type: "button", onclick: () => send("Yes") }, `Yes, place it for ${rupees(total)}`),
+      el("button", { type: "button", onclick: () => $("#chat-input").focus() }, "Change something"))));
+}
+
 function showOptions(options) {
   $("#suggestions").replaceChildren(...options.map((o) => el("button", {
     type: "button", class: "option-chip", onclick: () => send(`Option ${o.option}: ${o.dish_name} from ${o.restaurant_name}`),
@@ -418,6 +439,7 @@ async function send(text, retrying = false, label = null) {
   $("#send").disabled = true;
   $("#suggestions").replaceChildren();
   if (!retrying) addMessage("user", label || text);
+  lockPreviews(/^\s*yes\s*$/i.test(text) ? null : "No longer active: Genie will show a fresh preview before ordering.");
   const viaVoice = voice.fromVoice;
   voice.fromVoice = false;
 
@@ -429,7 +451,7 @@ async function send(text, retrying = false, label = null) {
   let bubble = null;
   let reply = "";
   const calls = {};
-  const turn = { search: null, searchArgs: null, preview: null, ordered: false };
+  const turn = { search: null, searchArgs: null, preview: null, ordered: false, confirmTotal: null };
 
   try {
     const res = await fetch("/api/chat", {
@@ -492,6 +514,7 @@ async function send(text, retrying = false, label = null) {
         act.finish();
         if (!act.tools) act.root.remove();  // a plain answer needs no activity box
         if (turn.preview && !turn.ordered) renderPreview(turn.preview);
+        else if (turn.confirmTotal && !turn.ordered) renderHighValueConfirm(turn.confirmTotal);
         else if (turn.search?.count && !turn.ordered) renderRecs(turn.search, turn.searchArgs);
         else if (turn.search?.alternatives?.length) { renderAlternatives(turn.search); showOptions(turn.search.alternatives); }
         scrollDown();
@@ -515,7 +538,7 @@ function afterTool(act, turn, ev, args) {
   if (ev.name === "search_restaurants" && ev.ok) {
     turn.search = ev.data; turn.searchArgs = args;
     const hidden = ev.data.restaurants.reduce((n, r) => n + (r.hidden_for_profile || 0), 0);
-    const allergyText = u.allergens.length ? `, no ${u.allergens.map(pretty).join(", ")}` : "";
+    const allergyText = u.allergens.length ? `, none listing ${u.allergens.map(pretty).join(", ")}` : "";
     act.row("Diet and allergy checks", "", `✅ Only ${DIETS[u.diet].toLowerCase()} dishes${allergyText}${hidden ? ` (${hidden} hidden)` : ""}`, "st-ok");
     if (!ev.data.count && ev.data.alternatives?.length) act.row("Your choice", "", "⏳ Pick an option to relax a preference", "st-wait");
   }
@@ -530,10 +553,13 @@ function afterTool(act, turn, ev, args) {
       turn.ordered = true;
       state.confirmRow?.set("✅ You said yes", "st-ok");
       state.confirmRow = null;
-      // An old preview can't be placed twice: lock its buttons.
-      document.querySelectorAll(".preview-card button").forEach((b) => { b.disabled = true; });
+      lockPreviews(null);  // an old preview can't be placed twice
     }
-    else if (String(ev.data).includes("HIGH_VALUE")) act.row("Second confirmation (above Rs 2,000)", "", "⏳ Waiting for your yes", "st-wait");
+    else if (String(ev.data).includes("HIGH_VALUE")) {
+      act.row("Second confirmation (above Rs 2,000)", "", "⏳ Waiting for your yes", "st-wait");
+      const total = String(ev.data).match(/Rs ([\d,]+)/);
+      if (total) turn.confirmTotal = Number(total[1].replace(/,/g, ""));
+    }
   }
 }
 
@@ -572,7 +598,7 @@ async function changeQuantity(item, quantity) {
   try {
     renderCart(await api(`/api/cart/items/${encodeURIComponent(item.dish_id)}`, { method: "PATCH", body: { quantity } }));
     // Any earlier preview no longer matches the cart (the server would refuse it too): lock it.
-    document.querySelectorAll(".preview-card button").forEach((btn) => { btn.disabled = true; });
+    lockPreviews("Cart changed: ask Genie for a fresh preview.");
     state.confirmRow?.set("Cart changed: preview again", "st-run");
     state.confirmRow = null;
     if (!cartNoteShown) { addNote("You changed the cart. Tap “Preview order” when you're ready, and Genie will show the new total."); cartNoteShown = true; }

@@ -34,7 +34,7 @@ def _check_dish_can_be_ordered(db: Session, user: User, dish: Dish) -> None:
         code = "ALLERGEN_CONFLICT" if any("allergic" in r for r in reasons) else "DIET_CONFLICT"
         raise DomainError(
             code,
-            f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}. Suggest a safe alternative instead.",
+            f"Not added: {dish.name} ({dish.id}) {' and '.join(reasons)}. Suggest an alternative that fits instead.",
             422,
         )
     if dish.restaurant.city != user.city:

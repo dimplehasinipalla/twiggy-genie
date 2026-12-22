@@ -29,7 +29,7 @@ def test_the_review_example_gets_real_alternatives(client):
     assert "delivery time" in found["cannot_be_met"]  # nothing safe arrives within 20 min there
     options = found["alternatives"]
     assert [o["option"] for o in options] == list(range(1, len(options) + 1))
-    assert options[-1]["label"] == "Best overall match"
+    assert options[-1]["label"].startswith("Best overall match")
     assert len({o["dish_id"] for o in options}) == len(options)  # distinct choices
 
     with SessionLocal() as db:
@@ -177,3 +177,58 @@ def test_genie_keeps_a_cuisine_the_user_asked_for(client):
     events = turn(token, "a light north indian jain lunch", llm)
     found = results(events, "search_restaurants")[0]["data"]
     assert found["count"] == 0 and found["alternatives"]
+
+
+def test_nothing_under_the_budget_offers_cheapest_and_fastest(client):
+    """Live testing: "two cheaper vegetarian options under Rs 150" in Chennai, where no safe dish
+    costs that little. Genie offered one dish and asked "which would you prefer?"."""
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    found = search(client, token, max_price=150)
+    assert found["count"] == 0 and found["cannot_be_met"] == ["budget"]
+    options = found["alternatives"]
+    assert len(options) >= 2 and found["ask"] == "Which would you prefer?"
+    assert len({o["dish_id"] for o in options}) == len(options)
+
+    with SessionLocal() as db:
+        user = user_from_token(db, token)
+        safe = [
+            (d, r)
+            for r in db.query(Restaurant).filter_by(city="Chennai", is_open=True)
+            for d in r.dishes
+            if not dish_violations(user, d) and d.veg_type == "veg"
+        ]
+    lowest = min(d.price for d, _ in safe)
+    labels = {o["label"]: o for o in options}
+    cheapest = next(o for label, o in labels.items() if "cheapest" in label.lower())
+    assert cheapest["price"] == lowest  # really the cheapest safe dish in the city
+    assert any("fastest" in label.lower() for label in labels)
+    fastest = min(o["eta_minutes"] for o in options)
+    assert all(o["eta_minutes"] >= fastest for o in options)
+
+
+def test_within_budget_option_relaxes_only_the_delivery_time(client):
+    token = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    # The best overall match there is a Rs 272 biryani (over budget); a Rs 184 dish keeps the budget.
+    found = search(client, token, max_price=250, max_eta_minutes=20, min_spice=3)
+    slower = next(o for o in found["alternatives"] if o["label"].startswith("Within budget, slower delivery"))
+    assert slower["price"] <= 250 and slower["spice_level"] >= 3
+    assert [r["preference"] for r in slower["relaxed"]] == ["delivery time"]
+
+
+def test_the_question_fits_the_number_of_options():
+    from types import SimpleNamespace as NS
+
+    from app.services.catalog import _ask
+
+    one = NS(dish_name="Chilli Paneer (Special)", restaurant_name="Urban Point 120", price=184, eta_minutes=29)
+    assert _ask([one], ["budget"], "Chennai") == (
+        "Would you like Chilli Paneer (Special) from Urban Point 120 (Rs 184, about 29 min) instead?"
+    )
+    assert _ask([one, one], [], "Chennai") == "Which would you prefer?"
+    none = _ask([], ["budget"], "Chennai")
+    assert (
+        "Nothing in Chennai that fits your diet and allergies comes close" in none
+        and none.endswith("?")
+        and "budget" in none
+    )
+    assert _ask([], [], "Chennai").endswith("?")

@@ -199,6 +199,8 @@ legend { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 0 4px;
 .preview-card .actions { display: flex; gap: 8px; margin-top: 12px; }
 .preview-card .actions .primary { flex: 1; }
 .preview-card button:disabled { opacity: .45; cursor: default; }
+.preview-card.stale { border-color: var(--line, #ddd); box-shadow: none; }
+.preview-card .stale-note { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 
 /* Problems */
 .msg.problem { align-self: flex-start; display: flex; align-items: center; gap: 10px; background: var(--warn-soft); color: #5c3b00; border: 1px solid #f5d38a; }

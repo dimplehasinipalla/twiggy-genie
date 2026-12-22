@@ -127,6 +127,38 @@ _WORD = re.compile(r"[a-z0-9\u0900-\u097F]+")
 
 CART_CHANGING_TOOLS = {"add_to_cart", "update_cart_item", "clear_cart"}
 
+# "keep the total under Rs 300", "below ₹300", "within 300", "max 300", "300 ke andar", "300 se kam".
+# A number of minutes, km or people is not money: "under 30 minutes" is a time limit.
+_AMOUNT = (
+    r"(?:rs\.?|inr|₹)?\s*(\d[\d,]{1,6})(?![\d,])"
+    r"(?!\s*(?:min|mins|minute|minutes|km|kms|hr|hrs|hour|hours|people|persons|plates|items|%))"
+    r"(?:\s*(?:rs|rupees|/-))?"
+)
+_CAP_BEFORE = re.compile(
+    r"\b(?:under|below|within|less than|lesser than|not more than|no more than|max(?:imum)?|at most|up ?to|budget(?: of| is)?)\s+"
+    + _AMOUNT,
+    re.IGNORECASE,
+)
+_CAP_AFTER = re.compile(_AMOUNT + r"\s+(?:ke andar|ke under|tak|se kam|or less|max)\b", re.IGNORECASE)
+_NO_PLACE = re.compile(
+    r"\b(?:do not|don'?t|dont|not to|never|no need to)\s+(?:place|order|confirm|book|checkout|check out)\b"
+    r"|\border\s+mat\b|\bmat\s+(?:karo|karna)\b|\bwithout (?:placing|ordering)\b",
+    re.IGNORECASE,
+)
+
+
+def spending_cap(message: str) -> int | None:
+    """The most the user will spend, if this message states it ("keep the total under Rs 300")."""
+    text = (message or "").replace("’", "'")
+    found = [int(m.group(1).replace(",", "")) for rx in (_CAP_BEFORE, _CAP_AFTER) for m in rx.finditer(text)]
+    found = [n for n in found if n >= 10]
+    return min(found) if found else None
+
+
+def forbids_placing(message: str) -> bool:
+    """'Do not place the order', 'don't order yet', 'abhi order mat karo'."""
+    return bool(_NO_PLACE.search((message or "").replace("’", "'")))
+
 
 def is_affirmative(message: str) -> bool:
     """True only when the whole message is a yes ("Yes!", "haan ji", "ok go ahead please").
@@ -157,6 +189,7 @@ class OrderGate:
 
     preview_id: str | None = None  # confirmation id from the last preview shown
     preview_turn: int = -1  # turn number in which it was shown
+    live_turn: int = -1  # last turn whose reply asked about this preview (shown, or the Rs 2,000 re-ask)
     preview_total: int = 0
     high_value: bool = False
     yes_count: int = 0  # how many separate turns the user said yes to this preview
@@ -178,10 +211,12 @@ class OrderGate:
             self.relaxed_turn = self.turn
         if name == "preview_order" and ok:
             self.preview_id = data["confirmation_id"]
-            self.preview_turn = self.turn
+            self.preview_turn = self.live_turn = self.turn
             self.preview_total = data["cart"]["total"]
             self.high_value = bool(data["requires_high_value_confirmation"])
             self.yes_count = 0
+        elif name == "place_order" and not ok and "HIGH_VALUE_NEEDS_CONFIRMATION" in str(data):
+            self.live_turn = self.turn  # this reply asks about the same preview once more
         elif (name in CART_CHANGING_TOOLS and ok) or (name == "place_order" and ok):
             self.preview_id = None  # the cart changed or the order is placed: old consent is void
             self.yes_count = 0
@@ -203,6 +238,13 @@ class OrderGate:
             return "BLOCKED_BY_GENIE: call preview_order, show the preview to the user and wait for their yes."
         if self.preview_turn >= self.turn:
             return "BLOCKED_BY_GENIE: the user hasn't seen this preview yet. Show it and ask them to confirm."
+        if self.live_turn < self.turn - 1:
+            # Genie's last reply was about something else (the user asked a question, or a change
+            # was refused): a yes now can't be read as consent to a preview further up the chat.
+            return (
+                "BLOCKED_BY_GENIE: that preview is no longer the latest thing the user saw. Call preview_order "
+                "again, show it and ask them to confirm."
+            )
         if self.yes_count < 1:
             return "BLOCKED_BY_GENIE: the user hasn't clearly said yes to this preview. Ask them to confirm."
         if self.high_value:

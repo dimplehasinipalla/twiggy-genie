@@ -113,7 +113,7 @@ def search_restaurants(
 ) -> SearchResult:
     """Find open restaurants in the user's city with dishes matching the filters.
 
-    Only dishes that are safe for the user's diet and allergens are returned (up to 5 per restaurant,
+    Only dishes whose listed ingredients fit the user's diet and allergens are returned (up to 5 per restaurant,
     best rated first), each with price, spice level and delivery ETA (prep time + travel time).
     """
     return _as_user(
