@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import timing
 from app.config import DATABASE_URL
 
 
@@ -45,6 +46,7 @@ def make_engine(url: str) -> Engine:
 
 
 engine = make_engine(DATABASE_URL)
+timing.install(engine)  # per-request database time, reported with each chat turn
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

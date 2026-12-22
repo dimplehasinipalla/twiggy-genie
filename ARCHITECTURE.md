@@ -128,7 +128,9 @@ One simulated minute lasts `SIM_SECONDS_PER_MINUTE` real seconds (2 by default, 
 | Opaque DB-backed tokens instead of JWT | Can be revoked instantly (logout) and are easy to reason about | One indexed DB lookup per request |
 | `create_all` on startup, no Alembic | Zero-step deploys while the schema changes daily | A schema change to an existing table needs a manual migration. Alembic would be the next step. |
 | Only `is_open` blocks ordering; `open_hours` is shown but not enforced | Matches the dataset README ("is_open: false must not take orders") and keeps tests deterministic at any time of day | A restaurant marked open outside its hours can still take orders. |
-| Restaurants in another city are viewable and orderable, with a warning | The contest's tests may call `get_menu R001` / `add_to_cart D0001` with any profile | Unrealistic ETAs across cities |
+| Restaurants in another city can be viewed (with a warning) but not ordered from (`WRONG_CITY`) | The contest's tests may call `get_menu R001` with any profile; ordering across cities gave ETAs of 2,000+ minutes | An agent must search the user's own city to order |
+| A plain "yes" and "make it N" are handled in code, without an LLM call | They are the most common follow-ups and have one right answer; skipping the model makes them instant and exact | Any other wording goes to the model as before |
+| The catalogue is cached in memory (5 min) | It doesn't change while the app runs; search and menus then cost no database round trip | A catalogue edit shows up within 5 minutes, not at once |
 | No delivery fee | "Under Rs 300" stays unambiguous: total = food | |
 | Any OpenAI-compatible LLM | Switch Gemini, Groq or OpenRouter with env vars. Cost is computed from real token usage. | Provider quirks are handled in `agent/llm.py` and `genie._stream_completion`: tool-call streaming by id or index, schema subsets, and Gemini 3 thought signatures, which must be echoed back with each tool call. |
 

@@ -367,6 +367,8 @@ def run_intent(runner: Runner, intent: dict) -> dict:
         "turns": len(turns),
         "tool_calls": sum(d.get("tool_calls", 0) for d in dones),
         "latency_ms": [d.get("latency_ms", 0) for d in dones],
+        "llm_calls": sum(d.get("llm_calls", 0) for d in dones),
+        "timings": [d["timings"] for d in dones if d.get("timings")],
         "cost_usd": sum(d.get("usage", {}).get("cost_usd", 0) for d in dones),
         "tokens": sum(
             d.get("usage", {}).get("input_tokens", 0) + d.get("usage", {}).get("output_tokens", 0) for d in dones
@@ -380,6 +382,35 @@ def run_intent(runner: Runner, intent: dict) -> dict:
 def _rate(rows: list[dict]) -> str:
     ok = sum(r["success"] for r in rows)
     return f"{ok}/{len(rows)} ({ok / len(rows):.0%})" if rows else "-"
+
+
+def _median_s(values: list) -> str:
+    values = [v for v in values if v is not None]
+    return f"{statistics.median(values) / 1000:.2f}s" if values else "-"
+
+
+def _timing_table(results: list[dict]) -> list[str]:
+    """Where a turn's time goes, from the server's own per-phase timings."""
+    timings = [t for r in results for t in r.get("timings", [])]
+    if not timings:
+        return []
+    turns = sum(len(r["latency_ms"]) for r in results)
+    llm_calls = sum(r.get("llm_calls", 0) for r in results)
+    shortcuts = sum(1 for t in timings if t.get("shortcut"))
+    return [
+        "",
+        "## Where the time goes (median per turn)",
+        "",
+        "| Phase | Median |",
+        "|---|---|",
+        "| First visible feedback (status event, before any LLM call) | ~0s |",
+        f"| First streamed text from the model | {_median_s([t['first_token_ms'] for t in timings])} |",
+        f"| LLM calls | {_median_s([t['llm_ms'] for t in timings])} |",
+        f"| MCP tools (database included) | {_median_s([t['tools_ms'] for t in timings])} |",
+        f"| Database queries | {_median_s([t['db_ms'] for t in timings])} |",
+        f"| LLM calls per turn (average) | {llm_calls / max(turns, 1):.1f} |",
+        f"| Turns answered in code, no LLM call (plain yes, 'make it two') | {shortcuts}/{len(timings)} |",
+    ]
 
 
 def report(results: list[dict], total_intents: int) -> str:
@@ -419,6 +450,7 @@ def report(results: list[dict], total_intents: int) -> str:
         f"| Total cost / per intent | ${sum(r['cost_usd'] for r in results):.4f} / "
         f"${sum(r['cost_usd'] for r in results) / max(n, 1):.5f} |",
         "",
+        *_timing_table(results),
         "## By check",
         "",
         "| Check | Passed |",
@@ -452,7 +484,13 @@ def main() -> None:
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
     ap.add_argument("--limit", type=int, default=40, help="how many intents to run (at least 25 for M6)")
     ap.add_argument("--only", type=str, default="", help="comma-separated intent ids")
-    ap.add_argument("--pause", type=float, default=1.0, help="seconds between chat turns (free-tier rate limits)")
+    ap.add_argument(
+        "--pause",
+        type=float,
+        default=4.0,
+        help="seconds between chat turns: keeps a free-tier key under its per-minute limit, so the "
+        "latency measured is Genie's, not the provider's rate-limit backoff",
+    )
     args = ap.parse_args()
 
     intents = json.loads((DATA / "intents.json").read_text(encoding="utf-8"))

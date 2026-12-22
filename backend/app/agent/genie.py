@@ -14,16 +14,34 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import openai
 from sqlalchemy.orm import Session
 
+from app import timing
+from app.agent import shortcuts
 from app.agent.llm import LLMConfig, cost_usd, load_config, make_client, to_llm_schema
-from app.agent.policy import OrderGate
+from app.agent.policy import OrderGate, is_affirmative
 from app.agent.tools import HttpMcpTools, InProcessTools, ToolBackend, mcp_url
 from app.db import utcnow
 from app.models import ChatSession, User
 from app.services.preferences import usual_summary
 
 MAX_STEPS = 10  # LLM calls per turn, so a confused model can't loop forever
+TURN_BUDGET_S = 40  # after this, stop calling tools and answer with what was found
+STATUS = {  # what the UI shows while a tool runs
+    "search_restaurants": "Searching restaurants…",
+    "get_menu": "Reading the menu…",
+    "add_to_cart": "Adding to your cart…",
+    "update_cart_item": "Updating your cart…",
+    "clear_cart": "Clearing your cart…",
+    "view_cart": "Checking your cart…",
+    "preview_order": "Preparing your order preview…",
+    "place_order": "Placing your order…",
+    "track_order": "Checking your order…",
+    "cancel_order": "Cancelling your order…",
+    "get_usual_orders": "Looking at your usual orders…",
+    "get_profile": "Checking your profile…",
+}
 STEP_LIMIT_NUDGE = (
     "Stop calling tools. Reply to the user now with what you found so far: the best option, "
     "or one short question if you need more information."
@@ -36,6 +54,7 @@ THINKING_NUDGE = (
 )
 HISTORY_LIMIT = 40  # messages kept in the model's context
 TOOL_TEXT_LIMIT = 6000  # characters of one tool result shown to the model
+SEARCH_SHOWN, SEARCH_DISHES = 6, 4  # restaurants and dishes per restaurant the model sees
 
 SYSTEM_PROMPT = """You are Genie, the food-ordering assistant of Twiggy, a food delivery app in India.
 You order food for the signed-in user with the Twiggy tools. Today is {now}.
@@ -102,24 +121,27 @@ def _slim(name: str, data: Any) -> Any:
     if not isinstance(data, dict):
         return data
     if name == "search_restaurants":
+        # The model reads every token of this on each later call in the turn, so keep it to
+        # what it needs to choose: the best SEARCH_SHOWN restaurants, SEARCH_DISHES dishes each.
+        # (MCP clients still get the full result.) Descriptions are left out: they are
+        # untrusted text and don't help choose; get_menu shows the cleaned one.
         return {
             "city": data["city"],
             "note": data["note"],
+            "more_restaurants": max(0, len(data["restaurants"]) - SEARCH_SHOWN),
             "restaurants": [
                 {
                     "id": r["id"],
                     "name": r["name"],
                     "cuisine": r["cuisine"],
                     "rating": r["rating"],
-                    "eta_minutes": r["eta_minutes"],
-                    "description (untrusted)": r["description"],
                     "hidden_for_profile": r["hidden_for_profile"],
                     "dishes": [
-                        {k: d[k] for k in ("id", "name", "price", "spice_level", "veg_type", "eta_minutes", "rating")}
-                        for d in r["matching_dishes"]
+                        {k: d[k] for k in ("id", "name", "price", "spice_level", "veg_type", "eta_minutes")}
+                        for d in r["matching_dishes"][:SEARCH_DISHES]
                     ],
                 }
-                for r in data["restaurants"]
+                for r in data["restaurants"][:SEARCH_SHOWN]
             ],
         }
     if name == "get_menu":
@@ -174,7 +196,9 @@ async def _stream_completion(client, config: LLMConfig, messages: list[dict], to
         kwargs["tools"] = tools
     try:
         stream = await client.chat.completions.create(**kwargs, stream_options={"include_usage": True})
-    except Exception:  # some providers don't accept stream_options
+    except openai.BadRequestError:  # some providers don't accept stream_options
+        # Only a 400 is retried without it. Rate limits and timeouts are raised as they are:
+        # calling again here used to run the client's whole retry sequence a second time.
         stream = await client.chat.completions.create(**kwargs)
 
     text: list[str] = []
@@ -287,116 +311,179 @@ async def run_turn(
 
 async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> AsyncIterator[dict]:
     started = time.perf_counter()
+    db_timer = timing.start()
+    stats = {"llm_ms": 0.0, "tools_ms": 0.0, "first_token_ms": None, "llm_calls": 0, "tool_calls": 0}
+    tokens = {"in": 0, "out": 0}
+    yield {"type": "status", "text": "Thinking…"}  # first feedback, before any slow work
+
     gate = OrderGate.from_dict(chat.gate)
     gate.start_turn(message)
-
-    tool_defs = [
-        {
-            "type": "function",
-            "function": {
-                "name": t["name"],
-                "description": t["description"],
-                "parameters": to_llm_schema(t["input_schema"]),
-            },
-        }
-        for t in await tools.list_tools()
-    ]
     history = list(chat.messages) + [{"role": "user", "content": message}]
-    usual = usual_summary(db, user)  # G2: computed once per turn from past orders
-    tokens_in = tokens_out = llm_calls = tool_calls = 0
-    reply = ""
 
-    nudge: list[dict] = []
-    retried_malformed = False
-    for _ in range(MAX_STEPS):
-        llm_calls += 1
-        messages = [{"role": "system", "content": system_prompt(user, usual)}] + _trim(history) + nudge
-        nudge = []
-        final = None
-        async for part in _stream_completion(client, config, messages, tool_defs):
-            if part[0] == "text":
-                yield {"type": "text", "delta": part[1]}
+    async def run_tool(name: str, args: dict, call_id: str) -> tuple[bool, Any, list[dict]]:
+        """One tool call behind the OrderGate. Returns (ok, data, events for the UI)."""
+        stats["tool_calls"] += 1
+        events: list[dict] = [{"type": "tool_call", "id": call_id, "name": name, "arguments": args}]
+        t0 = time.perf_counter()
+        blocked = gate.check(name, args)
+        if blocked:
+            ok, data = False, blocked
+        else:
+            result = await tools.call(name, args)
+            ok, data = result.ok, result.data
+            gate.record_tool(name, ok, data)
+        stats["tools_ms"] += (time.perf_counter() - t0) * 1000
+        events.append({"type": "tool_result", "id": call_id, "name": name, "ok": ok, "data": data})
+        if ok and name in ("add_to_cart", "update_cart_item", "clear_cart", "view_cart"):
+            events.append({"type": "cart", "cart": data})
+        if ok and name == "preview_order":
+            events.append({"type": "cart", "cart": data["cart"]})
+        if ok and name in ("place_order", "track_order", "cancel_order"):
+            events.append({"type": "order", "order": data})
+        return ok, data, events
+
+    # --- Shortcuts: steps that need no LLM call (see agent/shortcuts.py) ---
+    reply: str | None = None
+    used_shortcut = False
+    if gate.preview_id and gate.preview_turn < gate.turn and is_affirmative(message):
+        args = {"confirmation_id": gate.preview_id}
+        if gate.check("place_order", dict(args)) is None:
+            yield {"type": "status", "text": STATUS["place_order"]}
+            ok, data, events = await run_tool("place_order", args, "shortcut_place")
+            for e in events:
+                yield e
+            if ok:
+                reply = shortcuts.placed_reply(data)
             else:
-                final = part
-        _, text, calls, usage, finish = final
-        if usage:
-            tokens_in += usage.prompt_tokens or 0
-            tokens_out += usage.completion_tokens or 0
-        else:  # rough estimate when the provider doesn't report usage
-            tokens_in += sum(len(str(m.get("content") or "")) for m in messages) // 4
-            tokens_out += len(text) // 4
+                reply, keep_preview = shortcuts.place_failed_reply(str(data))
+                if not keep_preview:
+                    gate.preview_id = None
+            used_shortcut = True
+    elif (qty := shortcuts.quantity_request(message)) is not None:
+        ok, cart, events = await run_tool("view_cart", {}, "shortcut_cart")
+        if ok and len(cart["items"]) == 1:
+            yield {"type": "status", "text": STATUS["update_cart_item"]}
+            for e in events:
+                yield e
+            dish_id = cart["items"][0]["dish_id"]
+            ok, data, events = await run_tool("update_cart_item", {"dish_id": dish_id, "quantity": qty}, "shortcut_qty")
+            for e in events:
+                yield e
+            if ok:
+                ok, preview, events = await run_tool("preview_order", {}, "shortcut_preview")
+                for e in events:
+                    yield e
+                if ok:
+                    reply = shortcuts.preview_reply(preview)
+                    used_shortcut = True
+        else:
+            stats["tool_calls"] -= 1  # not a shortcut after all: the model takes over
+    if reply is not None:
+        yield {"type": "text", "delta": reply}
+        history.append({"role": "assistant", "content": reply})
 
-        assistant: dict = {"role": "assistant", "content": text or None}
-        if calls:
-            assistant["tool_calls"] = [
-                {
-                    "id": c["id"],
-                    "type": "function",
-                    "function": {"name": c["name"], "arguments": c["arguments"] or "{}"},
-                    **({"extra_content": c["extra_content"]} if c.get("extra_content") else {}),
-                }
-                for c in calls
-            ]
-        problem = None if calls or retried_malformed else _retry_nudge(text, finish)
-        if problem:
-            # Eval #35: the model once ended a turn with just "]}". Live use also showed replies
-            # cut off mid-sentence and replies that narrate "the user ..." reasoning. Retry once
-            # instead of showing that, and tell the UI to drop what it streamed.
-            retried_malformed = True
-            nudge = [{"role": "system", "content": problem}]
-            yield {"type": "text_reset"}
-            continue
-        history.append(assistant)
-        if not calls:
-            reply = text
-            break
+    # --- The model ---
+    if reply is None:
+        tool_defs = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t["name"],
+                    "description": t["description"],
+                    "parameters": to_llm_schema(t["input_schema"]),
+                },
+            }
+            for t in await tools.list_tools()
+        ]
+        usual = usual_summary(db, user)  # G2: computed once per turn from past orders
+        nudge: list[dict] = []
+        retried_malformed = False
 
-        for c in calls:
-            tool_calls += 1
-            try:
-                args = json.loads(c["arguments"] or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            yield {"type": "tool_call", "id": c["id"], "name": c["name"], "arguments": args}
+        async def complete(messages: list[dict], tool_list: list[dict], llm=client):
+            """One timed LLM call; yields ("text", delta) parts and finally the ("final", ...) part."""
+            stats["llm_calls"] += 1
+            t0 = time.perf_counter()
+            async for part in _stream_completion(llm, config, messages, tool_list):
+                if stats["first_token_ms"] is None:
+                    stats["first_token_ms"] = round((time.perf_counter() - started) * 1000)
+                if part[0] == "final" and part[3]:
+                    tokens["in"] += part[3].prompt_tokens or 0
+                    tokens["out"] += part[3].completion_tokens or 0
+                elif part[0] == "final":  # rough estimate when the provider doesn't report usage
+                    tokens["in"] += sum(len(str(m.get("content") or "")) for m in messages) // 4
+                    tokens["out"] += len(part[1]) // 4
+                yield part
+            stats["llm_ms"] += (time.perf_counter() - t0) * 1000
 
-            blocked = gate.check(c["name"], args)
-            if blocked:
-                ok, data = False, blocked
-            else:
-                result = await tools.call(c["name"], args)
-                ok, data = result.ok, result.data
-                gate.record_tool(c["name"], ok, data)
-            yield {"type": "tool_result", "id": c["id"], "name": c["name"], "ok": ok, "data": data}
-            if ok and c["name"] in ("add_to_cart", "update_cart_item", "clear_cart", "view_cart"):
-                yield {"type": "cart", "cart": data}
-            if ok and c["name"] == "preview_order":
-                yield {"type": "cart", "cart": data["cart"]}
-            if ok and c["name"] in ("place_order", "track_order", "cancel_order"):
-                yield {"type": "order", "order": data}
-            history.append({"role": "tool", "tool_call_id": c["id"], "content": _tool_text(c["name"], ok, data)})
-    else:
-        # Eval #21: the model kept calling tools until the step limit. Instead of giving up,
-        # ask once more with no tools, so it must answer with what it already found.
-        llm_calls += 1
-        messages = [{"role": "system", "content": system_prompt(user, usual)}] + _trim(history)
-        messages.append({"role": "system", "content": STEP_LIMIT_NUDGE})
-        text = ""
-        try:
-            async for part in _stream_completion(client, config, messages, []):
+        for _ in range(MAX_STEPS):
+            if time.perf_counter() - started > TURN_BUDGET_S:
+                break  # slow provider: answer now with what was found
+            messages = [{"role": "system", "content": system_prompt(user, usual)}] + _trim(history) + nudge
+            nudge = []
+            final = None
+            async for part in complete(messages, tool_defs):
                 if part[0] == "text":
                     yield {"type": "text", "delta": part[1]}
                 else:
-                    text, usage = part[1], part[3]
-                    if usage:
-                        tokens_in += usage.prompt_tokens or 0
-                        tokens_out += usage.completion_tokens or 0
-        except Exception:
+                    final = part
+            _, text, calls, usage, finish = final
+
+            assistant: dict = {"role": "assistant", "content": text or None}
+            if calls:
+                assistant["tool_calls"] = [
+                    {
+                        "id": c["id"],
+                        "type": "function",
+                        "function": {"name": c["name"], "arguments": c["arguments"] or "{}"},
+                        **({"extra_content": c["extra_content"]} if c.get("extra_content") else {}),
+                    }
+                    for c in calls
+                ]
+            problem = None if calls or retried_malformed else _retry_nudge(text, finish)
+            if problem:
+                # Eval #35: the model once ended a turn with just "]}". Live use also showed replies
+                # cut off mid-sentence and replies that narrate "the user ..." reasoning. Retry once
+                # instead of showing that, and tell the UI to drop what it streamed.
+                retried_malformed = True
+                nudge = [{"role": "system", "content": problem}]
+                yield {"type": "text_reset"}
+                continue
+            history.append(assistant)
+            if not calls:
+                reply = text
+                break
+
+            for c in calls:
+                try:
+                    args = json.loads(c["arguments"] or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                yield {"type": "status", "text": STATUS.get(c["name"], "Working on it…")}
+                ok, data, events = await run_tool(c["name"], args, c["id"])
+                for e in events:
+                    yield e
+                history.append({"role": "tool", "tool_call_id": c["id"], "content": _tool_text(c["name"], ok, data)})
+
+        if reply is None:
+            # Eval #21: the model kept calling tools until the step limit (or the time budget ran
+            # out). Ask once more with no tools, so it answers with what it already found.
+            messages = [{"role": "system", "content": system_prompt(user, usual)}] + _trim(history)
+            messages.append({"role": "system", "content": STEP_LIMIT_NUDGE})
+            quick = client.with_options(timeout=15, max_retries=0) if hasattr(client, "with_options") else client
             text = ""
-        reply = text if _is_real_reply(text) else "Sorry, I couldn't finish that. Could you say it another way?"
-        if reply != text:
-            yield {"type": "text_reset"}
-            yield {"type": "text", "delta": reply}
-        history.append({"role": "assistant", "content": reply})
+            try:
+                async for part in complete(messages, [], llm=quick):
+                    if part[0] == "text":
+                        yield {"type": "text", "delta": part[1]}
+                    else:
+                        text = part[1]
+            except Exception:
+                text = ""
+            reply = text if _is_real_reply(text) else "Sorry, I couldn't finish that. Could you say it another way?"
+            if reply != text:
+                yield {"type": "text_reset"}
+                yield {"type": "text", "delta": reply}
+            history.append({"role": "assistant", "content": reply})
 
     chat.messages = _trim(history)
     chat.gate = gate.to_dict()
@@ -406,12 +493,20 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
         "type": "done",
         "reply": reply,
         "latency_ms": round((time.perf_counter() - started) * 1000),
-        "llm_calls": llm_calls,
-        "tool_calls": tool_calls,
+        "llm_calls": stats["llm_calls"],
+        "tool_calls": stats["tool_calls"],
+        "timings": {
+            "first_token_ms": stats["first_token_ms"],
+            "llm_ms": round(stats["llm_ms"]),
+            "tools_ms": round(stats["tools_ms"]),
+            "db_ms": round(db_timer.ms),
+            "db_queries": db_timer.queries,
+            "shortcut": used_shortcut,
+        },
         "usage": {
-            "input_tokens": tokens_in,
-            "output_tokens": tokens_out,
-            "cost_usd": round(cost_usd(config, tokens_in, tokens_out), 6),
+            "input_tokens": tokens["in"],
+            "output_tokens": tokens["out"],
+            "cost_usd": round(cost_usd(config, tokens["in"], tokens["out"]), 6),
             "model": config.model,
         },
     }

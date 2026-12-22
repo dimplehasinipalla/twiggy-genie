@@ -139,6 +139,16 @@ function addMessage(role, text) {
   return node;
 }
 
+// "Genie is thinking" line with animated dots; its text follows the server's status events.
+function showStatus(text) {
+  const node = el("div", { class: "msg status", role: "status", "aria-live": "polite" },
+    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
+    el("span", { class: "status-text" }, text));
+  $("#messages").append(node);
+  node.scrollIntoView({ block: "end" });
+  return node;
+}
+
 // A friendly "couldn't answer" card with a one-tap retry of the same message.
 // With no retryText (e.g. the daily limit is used up) there is no button: retrying cannot help.
 function addProblem(message, retryText) {
@@ -187,6 +197,10 @@ async function send(text, retrying = false) {
 
   const trace = el("div", { class: "trace" });
   $("#messages").append(trace);
+  // Instant feedback: shown before the request even leaves, then updated by the server's
+  // status events ("Searching restaurants…") until the reply starts streaming.
+  let status = showStatus("Thinking…");
+  const clearStatus = () => { if (status) { status.remove(); status = null; } };
   let bubble = null;
   const pendingArgs = {};
   let reply = "";
@@ -205,7 +219,13 @@ async function send(text, retrying = false) {
       if (ev.type === "session") {
         state.sessionId = ev.session_id;
         localStorage.setItem("tg_session", ev.session_id);
+      } else if (ev.type === "status") {
+        if (!status) status = showStatus(ev.text);
+        status.querySelector(".status-text").textContent = ev.text;
+        $("#messages").append(status);  // keep it last, under any tool trace
+        status.scrollIntoView({ block: "end" });
       } else if (ev.type === "text") {
+        clearStatus();
         if (!bubble) { bubble = addMessage("assistant typing", ""); }
         reply += ev.delta;
         bubble.textContent = reply;
@@ -225,16 +245,20 @@ async function send(text, retrying = false) {
         renderOrder(ev.order);
         if (!["DELIVERED", "CANCELLED"].includes(ev.order.status)) trackOrder(ev.order.order_id);
       } else if (ev.type === "error") {
+        clearStatus();
         if (bubble) { bubble.remove(); bubble = null; reply = ""; }
         addProblem(ev.message, ev.code === "closed" ? null : text);
       } else if (ev.type === "done") {
+        clearStatus();
         if (bubble) bubble.classList.remove("typing");
         if (ev.reply) speak(ev.reply, viaVoice);
       }
     });
   } catch (err) {
+    clearStatus();
     addProblem(err.message || "Sorry, something went wrong. Please try again.", text);
   } finally {
+    clearStatus();
     state.busy = false;
     $("#send").disabled = false;
     $("#chat-input").focus();

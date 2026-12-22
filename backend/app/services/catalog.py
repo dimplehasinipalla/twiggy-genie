@@ -3,7 +3,15 @@
 Search only returns dishes that are safe for the user (diet + allergens), and
 says how many it hid, so an agent can explain "no soy-free Chinese nearby"
 instead of silently returning nothing.
+
+The catalogue (120 restaurants, 3,000 dishes) doesn't change while the app runs, so it is
+read once into memory and refreshed every CATALOG_CACHE_SECONDS: search and menus then cost
+no database round trip and no ORM loading per request.
 """
+
+import os
+import time
+from types import SimpleNamespace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -13,6 +21,29 @@ from app.errors import not_found
 from app.geo import eta_minutes, haversine_km, travel_minutes
 from app.guardrails import dish_violations, sanitize_description
 from app.models import Dish, Restaurant, User
+
+CATALOG_CACHE_SECONDS = float(os.getenv("CATALOG_CACHE_SECONDS", "300"))
+_cache: dict = {"loaded_at": 0.0, "restaurants": {}}
+
+
+def clear_catalog_cache() -> None:
+    _cache.update(loaded_at=0.0, restaurants={})
+
+
+def _catalog(db: Session) -> dict[str, SimpleNamespace]:
+    """All restaurants with their dishes, as plain read-only copies, keyed by id."""
+    fresh = time.monotonic() - _cache["loaded_at"] < CATALOG_CACHE_SECONDS
+    if fresh and _cache["restaurants"]:
+        return _cache["restaurants"]
+    r_cols = Restaurant.__table__.columns.keys()
+    d_cols = Dish.__table__.columns.keys()
+    snapshot = {}
+    for r in db.scalars(select(Restaurant).options(selectinload(Restaurant.dishes))):
+        copy = SimpleNamespace(**{c: getattr(r, c) for c in r_cols})
+        copy.dishes = [SimpleNamespace(**{c: getattr(d, c) for c in d_cols}) for d in r.dishes]
+        snapshot[r.id] = copy
+    _cache.update(loaded_at=time.monotonic(), restaurants=snapshot)
+    return snapshot
 
 
 def restaurant_out(r: Restaurant, user: User) -> RestaurantOut:
@@ -76,9 +107,7 @@ def search_restaurants(
     include_closed: bool = False,
     limit: int = 10,
 ) -> SearchResult:
-    restaurants = db.scalars(
-        select(Restaurant).where(Restaurant.city == user.city).options(selectinload(Restaurant.dishes))
-    ).all()
+    restaurants = [r for r in _catalog(db).values() if r.city == user.city]
     tokens = _tokens(query)
     results: list[RestaurantMatch] = []
 
@@ -137,11 +166,7 @@ def search_restaurants(
 
 
 def get_menu(db: Session, user: User, restaurant_id: str) -> MenuResult:
-    r = db.scalar(
-        select(Restaurant)
-        .where(Restaurant.id == restaurant_id.strip().upper())
-        .options(selectinload(Restaurant.dishes))
-    )
+    r = _catalog(db).get(restaurant_id.strip().upper())
     if r is None:
         raise not_found("restaurant", restaurant_id)
     distance = haversine_km(user.lat, user.lng, r.lat, r.lng)

@@ -157,6 +157,23 @@ Found while deploying: Gemini 3 models return a `thought_signature` with each to
 
 The Rs 2,000 second confirmation is tested in code (`tests/test_high_value.py`: Rs 1,999 / 2,000 / 2,001 / 5,000, expired, changed cart, repeated and another user's confirmation, plus the two stages over MCP; `tests/test_genie.py` for the chat). In the dataset, its only intent (#5) asks for paneer biryani in Pune, which doesn't exist.
 
+### Latency
+
+Run 2's median of 14.3 s did not follow the work done: one intent made 5 tool calls in 2.1 s while another made 2 in 65 s. Most of the time was the free Gemini tier's rate limit (429 → back off → retry), and the client retried each call twice over (see below). What changed:
+
+| Change | Effect |
+|---|---|
+| Every turn reports where its time went: `timings` in the `done` event has first-token, LLM, tool and database time (database via SQLAlchemy cursor events, `app/timing.py`) | Slow turns can be explained, not guessed. The eval prints a "where the time goes" table. |
+| Bug fix: a rate-limited call was retried a second time without `stream_options`, repeating the client's whole backoff | A 429 now costs one backoff sequence, not two |
+| A plain "yes" to a preview, and "make it two" with one dish in the cart, are handled in code (`agent/shortcuts.py`): no LLM call | Those turns take only the database time. The OrderGate and the server's checks still apply. |
+| The catalogue (120 restaurants, 3,000 dishes) is cached in memory for 5 minutes | Search and menus need no database round trip |
+| Search results shown to the model: the best 6 restaurants, 4 dishes each, no descriptions (MCP clients still get the full result) | About 46% fewer tokens for a typical search, read again on every later call in the turn |
+| A "Thinking…" line appears the moment a message is sent, then "Searching restaurants…", "Placing your order…" as tools run | Feedback in under 1 s even when the model is slow |
+| 30 s per LLM call (was 60), 3 retries (was 4), and a 40 s budget per turn, after which Genie answers with what it found | No turn hangs for minutes |
+| The eval pauses 4 s between turns | Keeps the free tier under its per-minute limit, so the numbers measure Genie rather than the provider's backoff |
+
+Targets: median under 6 s, p95 under 15 s. **Not yet measured on the live site with these changes**; the next full eval run will replace this line with the real numbers. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
+
 ## Deploy
 
 | Piece | Where | Notes |

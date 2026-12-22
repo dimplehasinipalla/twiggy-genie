@@ -1,0 +1,71 @@
+"""Steps simple enough to need no LLM call: answering them in code is instant and exact.
+
+1. A plain "yes" to a preview shown earlier: place the order (OrderGate still decides
+   whether it is consent, and the server still checks the confirmation and the Rs 2,000 rule).
+2. "make it two" / "quantity do kar do" with one dish in the cart: change the quantity and
+   show a fresh preview.
+
+Everything else goes to the model. The replies are short templates in plain words.
+"""
+
+import re
+
+_NUMBERS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5,
+}  # fmt: skip
+_N = r"(\d{1,2}|" + "|".join(_NUMBERS) + r")"
+_QUANTITY = re.compile(
+    r"^(?:(?:yes|ok|okay|haan|han|sure|actually)[\s,]+)?(?:please\s+)?"
+    r"(?:make\s+(?:it|that|them)|change\s+(?:it|that|the\s+quantity)\s+to|quantity|qty)\s+" + _N +
+    r"(?:\s+(?:kar\s*do|karo|please|pls|plates?|pieces?))*\s*[.!]*$",
+    re.IGNORECASE,
+)  # fmt: skip
+
+
+def quantity_request(message: str) -> int | None:
+    """The new quantity for 'make it two', 'Yes, make it 3', 'quantity do kar do'; else None."""
+    match = _QUANTITY.match((message or "").strip())
+    if not match:
+        return None
+    word = match.group(1).lower()
+    n = int(word) if word.isdigit() else _NUMBERS[word]
+    return n if 1 <= n <= 20 else None
+
+
+def _money(n: int) -> str:
+    return f"Rs {n:,}"
+
+
+def preview_reply(preview: dict) -> str:
+    cart = preview["cart"]
+    items = ", ".join(f"{i['quantity']} x {i['name']}" for i in cart["items"])
+    text = (
+        f"Updated: {items} from {cart['restaurant_name']}. Total {_money(cart['total'])}, "
+        f"arriving in about {cart['eta_minutes']} min. Shall I place this order?"
+    )
+    if preview.get("requires_high_value_confirmation"):
+        text += " (It's above Rs 2,000, so I'll ask you to confirm the amount once more.)"
+    return text
+
+
+def placed_reply(order: dict) -> str:
+    return (
+        f"Done! Order {order['order_id']} is placed with {order['restaurant_name']}: total "
+        f"{_money(order['total'])}, arriving in about {order['eta_minutes']} min. I'll keep the status updated here."
+    )
+
+
+def place_failed_reply(error_text: str) -> tuple[str, bool]:
+    """(reply, keep_preview). keep_preview is True when the same preview can still be confirmed."""
+    total = re.search(r"Rs ([\d,]+)", error_text or "")
+    if "HIGH_VALUE_NEEDS_CONFIRMATION" in (error_text or ""):
+        amount = f"Rs {total.group(1)}" if total else "this amount"
+        return (f"Just to be sure: the total is {amount}, above Rs 2,000. Shall I place it for {amount}?", True)
+    if "CONFIRMATION_USED" in (error_text or ""):
+        return ("That order is already placed. You can track it here.", False)
+    if "EXPIRED" in (error_text or ""):
+        return ("That preview has expired. Shall I make a fresh one with the same items?", False)
+    if "CART_CHANGED" in (error_text or "") or "SUPERSEDED" in (error_text or ""):
+        return ("Your cart changed after that preview. Shall I show you the updated preview?", False)
+    return ("Sorry, I couldn't place that order just now. Shall I show the preview again?", False)

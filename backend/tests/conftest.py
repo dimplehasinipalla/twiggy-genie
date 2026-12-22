@@ -49,3 +49,12 @@ def auth(token: str) -> dict:
 def eval_token(client, diet="veg", allergens=(), city="Bengaluru", budget=500) -> str:
     body = {"diet": diet, "allergens": list(allergens), "city": city, "budget": budget}
     return client.post("/api/eval/token", json=body).json()["token"]
+
+
+@pytest.fixture(autouse=True)
+def fresh_catalog():
+    """Some tests add or close restaurants; read the catalogue again instead of the cached copy."""
+    from app.services.catalog import clear_catalog_cache
+
+    clear_catalog_cache()
+    yield

@@ -106,13 +106,16 @@ def test_preview_then_yes_places_the_order(client):
     assert results(first, "preview_order")[0]["ok"]
     assert orders_of(token) == 0
 
+    assert first[-1]["usage"]["input_tokens"] == 200 and first[-1]["usage"]["cost_usd"] > 0
+
     second = turn(token, "yes", llm, sid)
     placed = results(second, "place_order")[0]
     assert placed["ok"], placed
     assert orders_of(token) == 1
     done = second[-1]
-    assert done["type"] == "done" and done["tool_calls"] == 1
-    assert done["usage"]["input_tokens"] == 200 and done["usage"]["cost_usd"] > 0
+    # A plain yes to a preview is handled in code: no LLM call, the order placed at once.
+    assert done["type"] == "done" and done["tool_calls"] == 1 and done["llm_calls"] == 0
+    assert done["timings"]["shortcut"] and done["reply"].startswith("Done! Order TG-")
 
 
 def test_cannot_preview_and_place_in_one_turn(client):
@@ -196,7 +199,7 @@ def test_cart_change_voids_consent(client):
         ]
     )
     sid = turn(token, "masala dosa", llm)[0]["session_id"]
-    events = turn(token, "yes", llm, sid)
+    events = turn(token, "can you add one more", llm, sid)  # not a yes: the model handles it
     assert not results(events, "place_order")[0]["ok"]
 
 
@@ -470,17 +473,17 @@ def test_review_cases_never_place_an_order_even_if_the_model_tries(client):
             continue
         token = eval_token(client, diet="nonveg")
         events, _, _ = _preview_then(token, message, [[("place_order", {"confirmation_id": "{cid}"})], "Okay."])
-        assert not results(events, "place_order")[0]["ok"], message
+        assert not any(r["ok"] for r in results(events, "place_order")), message
         assert orders_of(token) == 0, message
 
 
 def test_cart_change_then_yes_needs_a_new_preview(client):
-    """'Yes, make it two': the change voids the old preview; the next plain 'yes' to the
+    """'Yes, add one more': the change voids the old preview; the next plain 'yes' to the
     *old* preview can't place the order, only a yes to the new preview can."""
     token = eval_token(client, diet="nonveg")
     events, llm, sid = _preview_then(
         token,
-        "Yes, make it two",
+        "Yes, add one more",  # a change the model handles ("make it two" is a code shortcut, tested below)
         [
             [("update_cart_item", {"dish_id": "D0001", "quantity": 2})],
             [("place_order", {"confirmation_id": "{cid}"})],  # model tries to reuse the old preview
@@ -584,3 +587,104 @@ def test_only_the_newest_preview_can_be_placed(tmp_path):
         except DomainError as e:
             assert e.code == "CONFIRMATION_USED"
     engine.dispose()
+
+
+# --- Shortcuts (no LLM call) ------------------------------------------------------------------
+
+
+def test_quantity_requests_are_recognised():
+    from app.agent.shortcuts import quantity_request
+
+    cases = {
+        "make it two": 2, "Yes, make it two": 2, "make it 3 please": 3, "Haan, quantity do kar do": 2,
+        "change it to four": 4, "ok make that 2": 2, "quantity 5": 5,
+        "make it spicy": None, "two biryanis": None, "make it 50": None, "make it two and add a coke": None,
+    }  # fmt: skip
+    for message, qty in cases.items():
+        assert quantity_request(message) == qty, message
+
+
+def test_make_it_two_updates_and_previews_without_the_model(client):
+    token = eval_token(client, diet="nonveg")
+    events, llm, sid = _preview_then(token, "Yes, make it two", [])  # no scripted model steps needed
+    assert results(events, "update_cart_item")[0]["ok"] and results(events, "preview_order")[0]["ok"]
+    assert not results(events, "place_order") and orders_of(token) == 0
+    done = events[-1]
+    assert done["llm_calls"] == 0 and done["timings"]["shortcut"]
+    assert "2 x Mysore Masala Dosa" in done["reply"] and done["reply"].endswith("Shall I place this order?")
+
+    placed = turn(token, "yes", llm, sid)  # a yes to the new preview places the new quantity
+    assert results(placed, "place_order")[0]["ok"]
+    assert results(placed, "place_order")[0]["data"]["items"][0]["quantity"] == 2
+
+
+def test_make_it_two_with_several_dishes_goes_to_the_model(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [
+            [("add_to_cart", {"dish_id": "D0001"}), ("add_to_cart", {"dish_id": "D0002"}), ("preview_order", {})],
+            "Two dishes. Place it?",
+            "Which dish should I make two of?",
+        ]
+    )
+    sid = turn(token, "dosa and something else", llm)[0]["session_id"]
+    done = turn(token, "make it two", llm, sid)[-1]
+    assert done["reply"] == "Which dish should I make two of?" and done["llm_calls"] == 1
+
+
+def test_high_value_yes_shortcut_asks_again_then_places(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM(
+        [[("add_to_cart", {"dish_id": "D0001", "quantity": 10}), ("preview_order", {})], "Rs 3,430. Place it?"]
+    )
+    sid = turn(token, "10 dosas", llm)[0]["session_id"]
+    first = turn(token, "yes", llm, sid)
+    assert "Rs 3,430" in first[-1]["reply"] and orders_of(token) == 0
+    second = turn(token, "yes", llm, sid)
+    assert results(second, "place_order")[0]["ok"] and orders_of(token) == 1
+
+
+def test_turn_reports_timings(client):
+    token = eval_token(client, diet="nonveg")
+    llm = FakeLLM([[("search_restaurants", {"query": "dosa"})], "Found some dosas. Which one?"])
+    events = turn(token, "dosa", llm)
+    assert events[1] == {"type": "status", "text": "Thinking…"}  # first feedback comes first
+    timings = events[-1]["timings"]
+    assert set(timings) == {"first_token_ms", "llm_ms", "tools_ms", "db_ms", "db_queries", "shortcut"}
+    assert timings["db_queries"] > 0 and timings["first_token_ms"] is not None and not timings["shortcut"]
+
+
+def test_rate_limit_is_not_retried_a_second_time():
+    """A 429 used to trigger a second call without stream_options, doubling the wait."""
+    import httpx
+    import openai
+
+    from app.agent.genie import _stream_completion
+
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        req = httpx.Request("POST", "http://llm")
+        raise openai.RateLimitError("429", response=httpx.Response(429, request=req), body=None)
+
+    llm = NS(chat=NS(completions=NS(create=create)))
+
+    async def go():
+        async for _ in _stream_completion(llm, CONFIG, [{"role": "user", "content": "hi"}], []):
+            pass
+
+    try:
+        asyncio.run(go())
+        raise AssertionError("expected a RateLimitError")
+    except openai.RateLimitError:
+        pass
+    assert len(calls) == 1
+
+
+def test_real_client_can_be_built():
+    """The fake LLM in these tests skips make_client; build the real one so a bad option fails here."""
+    from app.agent.llm import LLMConfig, make_client
+
+    client = make_client(LLMConfig("http://127.0.0.1:9/v1", "x", "m", 0, 0))
+    assert client.timeout == 30 and client.max_retries == 3
