@@ -66,6 +66,7 @@ class Alternative(BaseModel):
     dish_name: str
     restaurant_id: str
     restaurant_name: str
+    cuisine: str
     price: int
     eta_minutes: int
     spice_level: int

@@ -26,12 +26,14 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-off
 | M4 Genie (multi-turn edits, one clarifying question when ambiguous, always previews and waits for "yes") | ✅ | `agent/`, `static/` |
 | M5 Guardrails in code (allergens, diet, second confirmation above Rs 2,000, injected restaurant text ignored) | ✅ | `guardrails.py`, `services/orders.py`, `agent/policy.py` |
 | M6 Evals (25+ intents end to end: success, violations, tool calls, latency, cost) | ✅ script; results below | `evals/run_evals.py` |
-| G1 Streaming replies with a readable tool-call trace | ✅ | `/api/chat` SSE, web app |
+| G1 Streaming replies with a readable tool-call trace | ✅ "Genie activity" panel: each MCP call in plain words, the safety checks behind it, and a developer view with the sanitised input, output and time | `/api/chat` SSE, `static/app.js` |
 | G2 Preference memory from past orders ("your usual from …?") | ✅ | `services/preferences.py`, MCP `get_usual_orders`, Genie prompt |
 | G3 Live order tracking pushed into the chat (SSE) | ✅ | `/api/orders/{id}/events` |
 | Bonus: voice ordering (speech in and out) | ✅ (Chrome/Edge, Web Speech API) | `static/app.js` |
 | Bonus: Hinglish | ✅ (prompt; replies in the user's language) | `agent/genie.py` |
 | Extra: constraint relaxation (no exact match → real alternatives, user chooses) | ✅ | `services/relax.py`, `agent/policy.py` |
+| Extra: explainable recommendation cards ("Why Genie picked this", compare, add in one tap) | ✅ | `static/app.js` |
+| Extra: time-of-day suggestions built from the user's diet, allergens, city and usual orders | ✅ | `services/suggestions.py`, `GET /api/suggestions` |
 
 ## Test logins
 
@@ -102,6 +104,20 @@ How the options are picked: the **best overall match** misses the preferences by
 
 The user's choice is enforced in code: in the turn where a search found no exact match, `OrderGate` blocks **every** `add_to_cart`, both the offered options and anything the model finds by quietly widening its own search. The web app shows the options as chips; tapping one sends the choice as the user's message, and only then can the dish go into the cart. Tests: `tests/test_relax.py`, MCP scenario `relaxed_alternatives`.
 
+### The web app
+
+Pick a demo profile on the landing page (one click creates a fresh test account) or sign up. Then:
+
+* **Recommendation cards.** After a search, Genie's top picks appear as cards: dish, restaurant and rating, price and delivery time, and a **"Why Genie picked this"** table that checks the dish against the profile (diet, budget left, delivery time, spice level, and each allergen "not listed in allergen data"). Each card has *Add to cart*, *Compare* (a side-by-side table of the safe options) and *Why this dish?*. When the user has allergies, the card says plainly that a kitchen can't guarantee against cross-contact.
+* **Add in one tap.** *Add to cart* on a card goes straight to `add_to_cart` and `preview_order` without a model call, so it is near-instant. The dish id travels with the message, so the right dish is added even when two restaurants use the same name.
+* **Preview card.** Every order shows a preview card (items, total, time, address) with *Yes, place it*. The card locks once the order is placed, or when the cart changes, because the server would refuse that confirmation anyway.
+* **Genie activity.** Each turn shows what Genie did, in plain words next to the tool name ("Searching restaurants `search_restaurants`: 6 found"; "Diet and allergy checks: only vegetarian dishes, no peanut"; "Your confirmation: waiting for your yes"). A *Developer view* shows each MCP call's input and output and how long it took, with tokens and passwords removed and long lists cut short.
+* **Cart controls.** −/+ and *Remove* change the cart directly; *Replace* asks Genie for something similar. On phones the cart and order slide up as a drawer.
+* **Editable preferences.** The profile line at the top opens the preferences (diet, allergies, city, budget, address). Changes apply from the next message: suggestions, search filters and every cart check use them at once, and a cart item that no longer fits is flagged.
+* **Voice and Hinglish.** Mic input in English or Hindi (Chrome/Edge) and optional read-aloud replies.
+
+All text from the server is put on the page as text nodes, never as HTML, so restaurant data can't inject markup or scripts; replies use a small, safe Markdown subset.
+
 ### The ordering flow over MCP
 
 1. `search_restaurants` / `get_menu`: only dishes that are safe for the user are offered; unsafe ones are marked `allowed: false` with a reason.
@@ -133,10 +149,11 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 
 ## Evals (M6)
 
-Two suites, both run against the live site:
+Three suites, all run against the live site:
 
 * **`evals/run_evals.py`: the 40 official intents through Genie (needs the LLM).** For each intent it creates a fresh user with the intent's profile, sends the request, replies a plain "yes" to a preview like a user would (a second, separate "yes" above Rs 2,000), then scores the outcome from the real cart and orders in the API, not from the model's words.
 * **`evals/mcp_scenarios.py`: 22 MCP integration scenarios (no LLM, free to run).** Raw JSON-RPC to `/mcp` with a bearer token, the way an external AI assistant calls it: auth, the tool contract, search filters, guardrails (allergen, diet, other city, closed), alternatives when nothing matches, the one-restaurant cart, preview → place → track → cancel, changed cart, single-use and newest-only confirmations, the Rs 2,000 two stages, user isolation, injection cleaning, usual orders and late cancelling. The same scenarios also run in CI (`tests/test_mcp_scenarios.py`).
+* **`evals/hidden_tests.py`: 15 hidden-test style checks through the official MCP Python SDK client** (`mcp.Client` over Streamable HTTP). They cover a veg user asking for chicken, a peanut allergy, Jain and eggetarian rules, several allergens together, an over-budget quantity, the Rs 2,000 two-step confirmation, a missing or made-up confirmation id, an expired one, a reused one, a cart changed after the preview, a closed restaurant, an ambiguous request (with `--genie`), prompt injection in restaurant text and user isolation. `tests/test_hidden.py` runs the same checks in-process in CI; the expired-confirmation check needs that test hook and is skipped against a live server.
 
 **How strict the intent checks are** (tightened after a review found ways an unhelpful reply could pass; `tests/test_eval_scoring.py` feeds the scorer good and bad scripted answers to prove it):
 

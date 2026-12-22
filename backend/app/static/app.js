@@ -1,17 +1,31 @@
 // Twiggy Genie web app. Plain JavaScript, no build step.
-// All text from the server is inserted with textContent (never innerHTML), so
-// restaurant data can't inject HTML or scripts into the page.
+// All text from the server is inserted as text nodes (never innerHTML), so restaurant data
+// can't inject HTML or scripts into the page. The Markdown renderer below builds DOM nodes too.
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-veg" };
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
 // Shown only if /api/suggestions can't be reached; deliberately diet-neutral.
-const FALLBACK_SUGGESTIONS = [
-  "Something spicy under Rs 300 that arrives in 30 minutes",
-  "A light lunch under Rs 250",
-  "Surprise me with something popular",
-];
+const FALLBACK_SUGGESTIONS = ["Something spicy under Rs 300 in 30 minutes", "A light lunch under Rs 250", "Surprise me with something popular"];
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
+const ART = {
+  "Biryani": "biryani", "South Indian": "south", "North Indian": "north", "Chinese": "chinese",
+  "Healthy": "healthy", "Seafood": "seafood", "Desserts": "desserts", "Street Food": "street",
+};
+// One-click demo profiles (each creates a fresh test account with POST /api/eval/token).
+const PERSONAS = [
+  { name: "Priya", diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 400, art: "south" },
+  { name: "Arjun", diet: "nonveg", allergens: [], city: "Hyderabad", budget: 600, art: "biryani" },
+  { name: "Meera", diet: "jain", allergens: ["dairy"], city: "Mumbai", budget: 350, art: "healthy" },
+  { name: "Rahul", diet: "eggetarian", allergens: ["gluten"], city: "Delhi", budget: 500, art: "north" },
+];
+// What each MCP tool means, in plain words (the technical name is shown next to it).
+const FRIENDLY = {
+  get_profile: "Reading your profile", search_restaurants: "Searching restaurants", get_menu: "Reading the menu",
+  add_to_cart: "Adding to your cart", update_cart_item: "Updating your cart", clear_cart: "Clearing your cart",
+  view_cart: "Checking your cart", preview_order: "Preparing your order preview", place_order: "Placing your order",
+  track_order: "Checking your order", cancel_order: "Cancelling your order", get_usual_orders: "Looking up your usual orders",
+};
 
 const state = {
   token: localStorage.getItem("tg_token"),
@@ -19,6 +33,7 @@ const state = {
   user: null,
   busy: false,
   trackingOrder: null,
+  confirmRow: null,  // the activity row still waiting for the user's yes
 };
 
 // ---------- small helpers ----------
@@ -26,14 +41,27 @@ const $ = (sel) => document.querySelector(sel);
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
     if (k === "class") node.className = v;
     else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
     else node.setAttribute(k, v);
   }
-  for (const c of children.flat()) node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== "") node.append(c instanceof Node ? c : document.createTextNode(String(c)));
   return node;
 }
+const SVG = "http://www.w3.org/2000/svg";
+function icon(id, cls = "") {
+  const svg = document.createElementNS(SVG, "svg");
+  if (cls) svg.setAttribute("class", cls);
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG, "use");
+  use.setAttribute("href", `#${id}`);
+  svg.append(use);
+  return svg;
+}
 const rupees = (n) => `Rs ${Number(n).toLocaleString("en-IN")}`;
+const pretty = (s) => String(s).replaceAll("_", " ");
+const scrollDown = () => { const m = $("#messages"); m.scrollTop = m.scrollHeight; };
 
 async function api(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -66,27 +94,87 @@ async function readSSE(response, onEvent) {
   }
 }
 
-// ---------- sign-in screen ----------
+// ---------- Markdown (safe subset: paragraphs, lists, **bold**, *italic*, `code`) ----------
+function inline(text) {
+  const out = [];
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const t = m[0];
+    if (t.startsWith("**")) out.push(el("strong", {}, t.slice(2, -2)));
+    else if (t.startsWith("`")) out.push(el("code", {}, t.slice(1, -1)));
+    else out.push(el("em", {}, t.slice(1, -1)));
+    last = m.index + t.length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function renderMarkdown(text) {
+  const frag = document.createDocumentFragment();
+  const lines = String(text).replace(/\r/g, "").split("\n");
+  let para = [];
+  let list = null;
+  const flushPara = () => {
+    if (!para.length) return;
+    const p = el("p");
+    para.forEach((line, i) => { if (i) p.append(el("br")); p.append(...inline(line)); });
+    frag.append(p);
+    para = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    const item = line.match(/^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/);
+    if (item) {
+      flushPara();
+      const tag = item[1] ? "ol" : "ul";
+      if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); frag.append(list); }
+      list.append(el("li", {}, ...inline(item[2])));
+    } else if (!line.trim()) {
+      flushPara(); list = null;
+    } else {
+      list = null; para.push(line.replace(/^#{1,6}\s+/, ""));
+    }
+  }
+  flushPara();
+  return frag;
+}
+
+// ---------- landing / sign-in ----------
 function fillProfileInputs(form) {
   for (const s of form.querySelectorAll("select[name=city]")) s.replaceChildren(...CITIES.map((c) => el("option", { value: c }, c)));
   for (const s of form.querySelectorAll("select[name=diet]"))
     s.replaceChildren(...Object.entries(DIETS).map(([v, t]) => el("option", { value: v }, t)));
   for (const box of form.querySelectorAll("[data-allergens]"))
-    box.replaceChildren(...ALLERGENS.map((a) => el("label", {}, el("input", { type: "checkbox", value: a }), a.replace("_", " "))));
+    box.replaceChildren(...ALLERGENS.map((a) => el("label", {}, el("input", { type: "checkbox", value: a }), pretty(a))));
 }
 const checked = (form) => [...form.querySelectorAll("[data-allergens] input:checked")].map((i) => i.value);
+const profileText = (p) =>
+  `${DIETS[p.diet]} · ${p.allergens.length ? `no ${p.allergens.map(pretty).join(", ")}` : "no allergies"} · ${p.city} · ${rupees(p.budget ?? p.default_budget)}`;
 
 function showAuthError(e) { $("#auth-error").textContent = e.message; }
 
 function setupAuth() {
-  document.querySelectorAll("#auth form").forEach(fillProfileInputs);
-  document.querySelectorAll(".tab").forEach((tab) =>
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `${tab.dataset.tab}-form`));
-      $("#auth-error").textContent = "";
-    }),
-  );
+  document.querySelectorAll("#auth form, #profile-form").forEach(fillProfileInputs);
+  $("#personas").replaceChildren(...PERSONAS.map((p) => {
+    const b = el("button", { type: "button", class: "persona" },
+      icon(`food-${p.art}`), el("div", {}, el("b", {}, p.name), el("small", {}, profileText(p))), el("span", { class: "go" }, "Start"));
+    b.addEventListener("click", async () => {
+      b.setAttribute("aria-busy", "true");
+      try {
+        const { token } = await api("/api/eval/token", { method: "POST", body: { city: p.city, diet: p.diet, allergens: p.allergens, budget: p.budget } });
+        state.token = token;
+        await api("/api/me", { method: "PATCH", body: { name: p.name } }).catch(() => {});  // so Genie greets them by name
+        await signedIn(token);
+      } catch (err) { showAuthError(err); } finally { b.removeAttribute("aria-busy"); }
+    });
+    return b;
+  }));
+  document.querySelectorAll("[data-open]").forEach((link) => link.addEventListener("click", () => {
+    for (const id of ["login-form", "signup-form"]) $(`#${id}`).classList.toggle("hidden", id !== link.dataset.open);
+    $("#auth-error").textContent = "";
+  }));
 
   $("#demo-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -99,7 +187,6 @@ function setupAuth() {
       await signedIn(token);
     } catch (err) { showAuthError(err); }
   });
-
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -107,7 +194,6 @@ function setupAuth() {
       await signedIn(r.token);
     } catch (err) { showAuthError(err); }
   });
-
   $("#signup-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
@@ -127,96 +213,223 @@ function setupAuth() {
 async function signedIn(token) {
   state.token = token;
   localStorage.setItem("tg_token", token);
-  newChat();
+  localStorage.removeItem("tg_session");
+  state.sessionId = null;
   await boot();
 }
 
-// ---------- chat ----------
+// ---------- chat messages ----------
 function addMessage(role, text) {
-  const node = el("div", { class: `msg ${role}` }, text);
+  const node = el("div", { class: `msg ${role}` });
+  if (role.startsWith("assistant")) node.append(renderMarkdown(text)); else node.textContent = text;
   $("#messages").append(node);
-  node.scrollIntoView({ block: "end" });
+  scrollDown();
   return node;
 }
+const addNote = (text) => addMessage("note", text);
 
-// One tap picks an option: the chip sends the choice as the user's own message, which is the
-// permission Genie needs before it relaxes a preference.
-function showOptions(options) {
-  $("#suggestions").replaceChildren(...options.map((o) => el("button", {
-    type: "button", class: "option-chip",
-    onclick: () => send(`Option ${o.option}: ${o.dish_name} from ${o.restaurant_name}`),
-  }, `Option ${o.option} · ${o.dish_name} · Rs ${o.price} · ${o.eta_minutes} min`)));
-}
-
-// "Genie is thinking" line with animated dots; its text follows the server's status events.
 function showStatus(text) {
-  const node = el("div", { class: "msg status", role: "status", "aria-live": "polite" },
-    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-    el("span", { class: "status-text" }, text));
+  const node = el("div", { class: "msg status", role: "status" },
+    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", { class: "status-text" }, text));
   $("#messages").append(node);
-  node.scrollIntoView({ block: "end" });
+  scrollDown();
   return node;
 }
 
-// A friendly "couldn't answer" card with a one-tap retry of the same message.
-// With no retryText (e.g. the daily limit is used up) there is no button: retrying cannot help.
+// A friendly "couldn't answer" card with a one-tap retry. No retryText (daily limit) = no button.
 function addProblem(message, retryText) {
-  const card = el("div", { class: "msg problem" },
-    el("span", { class: "problem-icon", "aria-hidden": "true" }, "🧑‍🍳"),
-    el("span", {}, message));
+  const card = el("div", { class: "msg problem" }, icon("genie", "problem-icon"), el("span", {}, message));
   if (retryText) {
-    const retry = el("button", { class: "retry", type: "button" }, "Try again");
-    retry.addEventListener("click", () => {
-      if (state.busy) return;
-      card.remove();
-      send(retryText, true);
-    });
-    card.append(retry);
+    card.append(el("button", { class: "retry", type: "button", onclick: () => { if (state.busy) return; card.remove(); send(retryText, true); } }, "Try again"));
   }
   $("#messages").append(card);
-  card.scrollIntoView({ block: "end" });
-  return card;
+  scrollDown();
+}
+
+// ---------- Genie activity: each MCP tool call in plain words, with a developer view ----------
+const SECRET_KEYS = /token|authorization|password|secret/i;
+function sanitize(value, depth = 0) {
+  if (typeof value === "string") return value.length > 160 ? `${value.slice(0, 160)}…` : value;
+  if (Array.isArray(value)) {
+    const head = value.slice(0, 3).map((v) => sanitize(v, depth + 1));
+    return value.length > 3 ? [...head, `… ${value.length - 3} more`] : head;
+  }
+  if (value && typeof value === "object") {
+    if (depth > 3) return "{…}";
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, SECRET_KEYS.test(k) ? "[hidden]" : sanitize(v, depth + 1)]));
+  }
+  return value;
 }
 
 function summarize(name, ok, data) {
-  if (!ok) return String(data).replace(/^Error executing tool \w+: /, "");
+  if (!ok) {
+    const text = String(data).replace(/^Error executing tool \w+: /, "");
+    if (text.startsWith("BLOCKED_BY_GENIE")) return "Stopped by a safety check";
+    const code = text.match(/\b[A-Z][A-Z_]{4,}\b/);
+    return code ? pretty(code[0]).toLowerCase() : "didn't work";
+  }
   if (name === "search_restaurants") {
     const alts = (data.alternatives || []).length;
-    return data.count || !alts ? `${data.count} restaurant(s) found` : `no exact match · ${alts} alternative(s)`;
+    return data.count ? `${data.count} restaurant(s) found` : alts ? `No exact match · ${alts} option(s)` : "Nothing found";
   }
   if (name === "get_menu") return `${data.dishes.length} dishes at ${data.restaurant.name}`;
-  if (name === "preview_order") return `Preview: ${rupees(data.cart.total)}, ~${data.cart.eta_minutes} min`;
-  if (["add_to_cart", "update_cart_item", "clear_cart", "view_cart"].includes(name)) return `Cart: ${data.item_count} item(s), ${rupees(data.total)}`;
-  if (data && data.order_id) return `${data.order_id}: ${data.status}`;
-  return "done";
+  if (name === "preview_order") return `Preview ready · ${rupees(data.cart.total)}`;
+  if (["add_to_cart", "update_cart_item", "clear_cart", "view_cart"].includes(name)) return `${data.item_count} item(s) · ${rupees(data.total)}`;
+  if (data && data.order_id) return `${data.order_id} · ${pretty(data.status).toLowerCase()}`;
+  return "Done";
 }
 
-function addTrace(container, event, args) {
-  const label = el("summary", { class: event.ok ? "ok" : "bad" }, `${event.name}  ·  ${summarize(event.name, event.ok, event.data)}`);
-  const body = el("pre", {}, `arguments: ${JSON.stringify(args, null, 1)}\n\nresult: ${typeof event.data === "string" ? event.data : JSON.stringify(event.data, null, 1)}`);
-  container.append(el("details", {}, label, body));
-  container.scrollIntoView({ block: "end" });
+function makeActivity() {
+  const started = performance.now();
+  const table = el("table");
+  const time = el("span", { class: "time" }, "");
+  const devList = el("div");
+  const dev = el("details", { class: "dev" }, el("summary", {}, "Developer view: MCP calls"), devList);
+  const root = el("div", { class: "activity", "aria-label": "Genie activity" },
+    el("div", { class: "activity-head" }, "Genie activity", time), table, dev);
+  const row = (label, tool, status, cls) => {
+    const st = el("td", { class: `st ${cls}` }, status);
+    const tr = el("tr", {}, el("td", {}, label, tool ? [" ", el("code", {}, tool)] : []), st);
+    table.append(tr);
+    return { set(text, c) { st.textContent = text; st.className = `st ${c}`; } };
+  };
+  const understanding = row("Understanding your request", "", "… working", "st-run");
+  return {
+    root, row, understanding, tools: 0,
+    dev(name, args, ok, data, ms) {
+      devList.append(el("div", { class: "dev-call" },
+        el("header", {}, el("code", {}, name), ok ? "ok" : "error", el("span", {}, ms !== undefined ? `${ms} ms` : "")),
+        el("pre", {}, `input: ${JSON.stringify(sanitize(args ?? {}), null, 1)}\n\noutput: ${typeof data === "string" ? sanitize(data) : JSON.stringify(sanitize(data), null, 1)}`)));
+    },
+    finish() {
+      const ms = performance.now() - started;
+      time.textContent = ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+    },
+  };
 }
 
-async function send(text, retrying = false) {
+// ---------- recommendation, alternative and preview cards ----------
+function dietCheck(d) {
+  const diet = state.user.diet;
+  if (diet === "veg") return ["Vegetarian", d.veg_type === "veg" ? "✅ Matches" : "⚠ Check"];
+  if (diet === "eggetarian") return ["Eggetarian", d.veg_type !== "nonveg" ? "✅ Matches" : "⚠ Check"];
+  if (diet === "jain") return ["Jain", d.jain_friendly ? "✅ Jain-friendly" : "⚠ Check"];
+  return ["Your diet", "✅ Any dish"];
+}
+
+function whyTable(d, args) {
+  const u = state.user;
+  const left = u.default_budget - d.price;
+  const rows = [
+    dietCheck(d),
+    ["Budget", left >= 0 ? `✅ ${rupees(left)} remaining` : `⚠ ${rupees(-left)} over`],
+    ["Delivery", args?.max_eta_minutes ? (d.eta_minutes <= args.max_eta_minutes ? `✅ Within ${args.max_eta_minutes} min` : `⚠ ${d.eta_minutes} min`) : `🛵 About ${d.eta_minutes} min`],
+    ["Spice", `🌶️ ${d.spice_level}/5`],
+    ...(u.allergens.length
+      ? u.allergens.map((a) => [`No ${pretty(a)}`, (d.allergens || []).includes(a) ? "⚠ Listed" : "✅ Not listed in allergen data"])
+      : [["Allergies", "None on your profile"]]),
+  ];
+  return el("table", { class: "why" }, el("caption", {}, "Why Genie picked this"),
+    ...rows.map(([k, v]) => el("tr", {}, el("td", {}, k), el("td", { class: v.startsWith("✅") ? "yes" : v.startsWith("⚠") ? "meh" : "" }, v))));
+}
+
+const CAUTION = "Allergen details come from the restaurant's listing. Kitchens can't guarantee against cross-contact; for a severe allergy, check with the restaurant.";
+
+function dishCard({ dish, restaurant, art, badge, why, actions }) {
+  return el("article", { class: "rec" },
+    el("div", { class: "rec-top" },
+      el("div", { class: `rec-art art-${art}` }, icon(`food-${art}`)),
+      el("div", {}, badge ? el("span", { class: "badge" }, badge) : "", el("h3", {}, dish.name),
+        el("div", { class: "where" }, `${restaurant.name} · ⭐ ${restaurant.rating ?? dish.rating}`))),
+    el("div", { class: "rec-facts" }, el("span", {}, rupees(dish.price)), el("span", {}, icon("i-scooter"), `${dish.eta_minutes} min`)),
+    why, state.user.allergens.length ? el("p", { class: "caution" }, CAUTION) : "",
+    el("div", { class: "rec-actions" }, ...actions));
+}
+
+function renderRecs(search, args) {
+  const picks = [];
+  const rs = search.restaurants;
+  if (rs.length === 1) rs[0].matching_dishes.slice(0, 3).forEach((d) => picks.push([d, rs[0]]));
+  else rs.slice(0, 3).forEach((r) => picks.push([r.matching_dishes[0], r]));
+  if (!picks.length) return;
+  const box = el("section", { class: "recs", "aria-label": "Recommendations" }, el("div", { class: "recs-title" }, "Genie's picks for you"));
+  let compare = null;
+  picks.forEach(([d, r], i) => {
+    const why = whyTable(d, args);
+    if (i > 0) why.classList.add("hidden");
+    box.append(dishCard({
+      dish: d, restaurant: r, art: ART[r.cuisine] || "north", why,
+      actions: [
+        el("button", { class: "primary", type: "button", onclick: () => send(`Add 1 × ${d.name} from ${r.name} [${d.id}]`, false, `Add 1 × ${d.name} from ${r.name}`) }, "Add to cart"),
+        el("button", { type: "button", onclick: () => { compare.classList.toggle("hidden"); compare.scrollIntoView({ block: "nearest" }); } }, "Compare"),
+        el("button", { type: "button", onclick: () => why.classList.toggle("hidden") }, "Why this dish?"),
+      ],
+    }));
+  });
+  const all = rs.flatMap((r) => r.matching_dishes.slice(0, 2).map((d) => [d, r])).slice(0, 8);
+  compare = el("div", { class: "compare hidden" }, el("table", {},
+    el("tr", {}, ...["Dish", "Restaurant", "Price", "Delivery", "Spice", "Dish rating"].map((h) => el("th", {}, h))),
+    ...all.map(([d, r]) => el("tr", {}, el("td", {}, d.name), el("td", {}, r.name), el("td", {}, rupees(d.price)),
+      el("td", {}, `${d.eta_minutes} min`), el("td", {}, `${d.spice_level}/5`), el("td", {}, `⭐ ${d.rating}`)))));
+  box.append(compare);
+  $("#messages").append(box);
+}
+
+function renderAlternatives(search) {
+  const box = el("section", { class: "recs", "aria-label": "Options" }, el("div", { class: "recs-title" }, "Closest options: you choose what to change"));
+  for (const o of search.alternatives) {
+    const why = el("table", { class: "why" }, el("caption", {}, "What changes"),
+      ...o.kept.map((k) => el("tr", {}, el("td", {}, `Your ${k}`), el("td", { class: "yes" }, "✅ Kept"))),
+      ...o.relaxed.map((x) => el("tr", {}, el("td", {}, `Your ${x.preference}`), el("td", { class: "meh" }, `⚠ ${x.actual} instead of ${x.asked}`))),
+      el("tr", {}, el("td", {}, "Diet, allergies, city"), el("td", { class: "yes" }, "✅ Never relaxed")));
+    box.append(dishCard({
+      dish: { name: o.dish_name, price: o.price, eta_minutes: o.eta_minutes, rating: o.rating },
+      restaurant: { name: o.restaurant_name, rating: o.rating }, art: ART[o.cuisine] || "street", badge: `Option ${o.option} · ${o.label}`, why,
+      actions: [el("button", { class: "primary", type: "button", onclick: () => send(`Option ${o.option}: ${o.dish_name} from ${o.restaurant_name}`) }, `Choose option ${o.option}`)],
+    }));
+  }
+  $("#messages").append(box);
+}
+
+function renderPreview(p) {
+  const c = p.cart;
+  $("#messages").append(el("section", { class: "preview-card", "aria-label": "Order preview" },
+    el("h3", {}, `Order preview · ${c.restaurant_name}`),
+    ...c.items.map((i) => el("div", { class: "line" }, el("span", {}, `${i.quantity} × ${i.name}`), el("span", {}, rupees(i.line_total)))),
+    el("div", { class: "line total" }, el("span", {}, "Total"), el("span", {}, rupees(c.total))),
+    el("div", { class: "meta" }, `Arrives in about ${c.eta_minutes} min · ${p.delivery_address}`),
+    p.requires_high_value_confirmation ? el("div", { class: "warn" }, "Above Rs 2,000: Genie will ask you to confirm the amount once more.") : "",
+    el("div", { class: "actions" },
+      el("button", { class: "primary", type: "button", onclick: () => send("Yes") }, "Yes, place it"),
+      el("button", { type: "button", onclick: () => $("#chat-input").focus() }, "Change something"))));
+}
+
+function showOptions(options) {
+  $("#suggestions").replaceChildren(...options.map((o) => el("button", {
+    type: "button", class: "option-chip", onclick: () => send(`Option ${o.option}: ${o.dish_name} from ${o.restaurant_name}`),
+  }, `Option ${o.option} · ${o.dish_name} · ${rupees(o.price)} · ${o.eta_minutes} min`)));
+}
+
+// ---------- one chat turn ----------
+// label: what the chat bubble shows when the sent text carries an internal id.
+async function send(text, retrying = false, label = null) {
   if (state.busy || !text.trim()) return;
   state.busy = true;
   $("#send").disabled = true;
   $("#suggestions").replaceChildren();
-  if (!retrying) addMessage("user", text);  // a retry re-sends the message already shown
-  const viaVoice = voice.fromVoice;  // spoken questions get spoken answers
+  if (!retrying) addMessage("user", label || text);
+  const viaVoice = voice.fromVoice;
   voice.fromVoice = false;
 
-  const trace = el("div", { class: "trace" });
-  $("#messages").append(trace);
-  // Instant feedback: shown before the request even leaves, then updated by the server's
-  // status events ("Searching restaurants…") until the reply starts streaming.
-  let status = showStatus("Thinking…");
-  const clearStatus = () => { if (status) { status.remove(); status = null; } };
+  const act = makeActivity();
+  $("#messages").append(act.root);
+  let status = showStatus("Thinking…");  // instant feedback, before the request even leaves
+  let skeletons = null;
+  const clearStatus = () => { status?.remove(); status = null; skeletons?.remove(); skeletons = null; };
   let bubble = null;
-  let options = [];  // alternatives from a search with no exact match, offered as chips after the reply
-  const pendingArgs = {};
   let reply = "";
+  const calls = {};
+  const turn = { search: null, searchArgs: null, preview: null, ordered: false };
 
   try {
     const res = await fetch("/api/chat", {
@@ -235,37 +448,53 @@ async function send(text, retrying = false) {
       } else if (ev.type === "status") {
         if (!status) status = showStatus(ev.text);
         status.querySelector(".status-text").textContent = ev.text;
-        $("#messages").append(status);  // keep it last, under any tool trace
-        status.scrollIntoView({ block: "end" });
+        $("#messages").append(status);
+        if (/^(Searching|Reading)/.test(ev.text) && !skeletons) {
+          skeletons = el("div", { class: "skeletons", "aria-hidden": "true" }, el("div", { class: "skeleton" }), el("div", { class: "skeleton" }), el("div", { class: "skeleton" }));
+          $("#messages").append(skeletons);
+        }
+        scrollDown();
       } else if (ev.type === "text") {
+        act.understanding.set("✅ Done", "st-ok");
         clearStatus();
-        if (!bubble) { bubble = addMessage("assistant typing", ""); }
+        if (!bubble) bubble = addMessage("assistant typing", "");
         reply += ev.delta;
-        bubble.textContent = reply;
-        bubble.scrollIntoView({ block: "end" });
+        bubble.replaceChildren(renderMarkdown(reply));
+        scrollDown();
       } else if (ev.type === "text_reset") {
-        // The server is retrying a malformed reply: drop what was streamed so far.
-        if (bubble) { bubble.remove(); bubble = null; reply = ""; }
+        bubble?.remove(); bubble = null; reply = "";
       } else if (ev.type === "tool_call") {
-        // Text before a tool call was the model thinking aloud; start a new bubble after the tools.
+        act.understanding.set("✅ Done", "st-ok");
         if (bubble) { bubble.classList.remove("typing"); bubble = null; reply = ""; }
-        pendingArgs[ev.id] = ev.arguments;
+        act.tools += 1;
+        calls[ev.id] = { args: ev.arguments, row: act.row(FRIENDLY[ev.name] || "Working", ev.name, "… running", "st-run") };
       } else if (ev.type === "tool_result") {
-        addTrace(trace, ev, pendingArgs[ev.id]);
-        if (ev.ok && ev.name === "search_restaurants") options = ev.data.alternatives || [];
+        const call = calls[ev.id] || { row: act.row(FRIENDLY[ev.name] || "Working", ev.name, "", "st-run") };
+        const blocked = !ev.ok && String(ev.data).includes("BLOCKED_BY_GENIE");
+        call.row.set(`${ev.ok ? "✅" : blocked ? "⛔" : "⚠"} ${summarize(ev.name, ev.ok, ev.data)}`, ev.ok ? "st-ok" : "st-bad");
+        act.dev(ev.name, call.args, ev.ok, ev.data, ev.ms);
+        afterTool(act, turn, ev, call.args);
+        if (["search_restaurants", "get_menu"].includes(ev.name)) { skeletons?.remove(); skeletons = null; }
       } else if (ev.type === "cart") {
         renderCart(ev.cart);
       } else if (ev.type === "order") {
         renderOrder(ev.order);
+        api("/api/cart").then(renderCart).catch(() => {});
         if (!["DELIVERED", "CANCELLED"].includes(ev.order.status)) trackOrder(ev.order.order_id);
       } else if (ev.type === "error") {
         clearStatus();
-        if (bubble) { bubble.remove(); bubble = null; reply = ""; }
+        bubble?.remove(); bubble = null; reply = "";
         addProblem(ev.message, ev.code === "closed" ? null : text);
       } else if (ev.type === "done") {
         clearStatus();
-        if (bubble) bubble.classList.remove("typing");
-        if (options.length) showOptions(options);
+        bubble?.classList.remove("typing");
+        act.understanding.set("✅ Done", "st-ok");
+        act.finish();
+        if (!act.tools) act.root.remove();  // a plain answer needs no activity box
+        if (turn.preview && !turn.ordered) renderPreview(turn.preview);
+        else if (turn.search?.count && !turn.ordered) renderRecs(turn.search, turn.searchArgs);
+        else if (turn.search?.alternatives?.length) { renderAlternatives(turn.search); showOptions(turn.search.alternatives); }
+        scrollDown();
         if (ev.reply) speak(ev.reply, viaVoice);
       }
     });
@@ -280,16 +509,44 @@ async function send(text, retrying = false) {
   }
 }
 
+// Extra activity rows that explain the safety checks behind each tool result.
+function afterTool(act, turn, ev, args) {
+  const u = state.user;
+  if (ev.name === "search_restaurants" && ev.ok) {
+    turn.search = ev.data; turn.searchArgs = args;
+    const hidden = ev.data.restaurants.reduce((n, r) => n + (r.hidden_for_profile || 0), 0);
+    const allergyText = u.allergens.length ? `, no ${u.allergens.map(pretty).join(", ")}` : "";
+    act.row("Diet and allergy checks", "", `✅ Only ${DIETS[u.diet].toLowerCase()} dishes${allergyText}${hidden ? ` (${hidden} hidden)` : ""}`, "st-ok");
+    if (!ev.data.count && ev.data.alternatives?.length) act.row("Your choice", "", "⏳ Pick an option to relax a preference", "st-wait");
+  }
+  if (ev.name === "preview_order" && ev.ok) {
+    turn.preview = ev.data;
+    const left = u.default_budget - ev.data.cart.total;
+    act.row("Budget check", "", left >= 0 ? `✅ ${rupees(left)} under your budget` : `⚠ ${rupees(-left)} over your usual budget`, left >= 0 ? "st-ok" : "st-wait");
+    state.confirmRow = act.row("Your confirmation", "", "⏳ Waiting for your yes", "st-wait");
+  }
+  if (ev.name === "place_order") {
+    if (ev.ok) {
+      turn.ordered = true;
+      state.confirmRow?.set("✅ You said yes", "st-ok");
+      state.confirmRow = null;
+      // An old preview can't be placed twice: lock its buttons.
+      document.querySelectorAll(".preview-card button").forEach((b) => { b.disabled = true; });
+    }
+    else if (String(ev.data).includes("HIGH_VALUE")) act.row("Second confirmation (above Rs 2,000)", "", "⏳ Waiting for your yes", "st-wait");
+  }
+}
+
 function newChat() {
   state.sessionId = null;
   localStorage.removeItem("tg_session");
   $("#messages").replaceChildren();
-  addMessage("assistant", "Hi! I'm Genie. Tell me what you feel like eating: a dish, a cuisine, a budget or how fast you need it.");
+  const name = state.user?.name && !/^eval/i.test(state.user.name) ? `, ${state.user.name.split(" ")[0]}` : "";
+  addMessage("assistant", `Hi${name}! I'm **Genie**. Tell me what you feel like eating: a dish, a cuisine, a budget or how fast you need it.`);
   loadSuggestions();
 }
 
-// Quick prompts built on the server for this user: their city, diet, allergens, usual orders and
-// the time of day. A vegetarian never sees a chicken dish here.
+// Quick prompts built on the server for this user: city, diet, allergens, usual orders, time of day.
 async function loadSuggestions() {
   let tips = FALLBACK_SUGGESTIONS;
   try { tips = (await api("/api/suggestions")).suggestions; } catch { /* keep the fallback */ }
@@ -301,22 +558,56 @@ async function restoreChat() {
   try {
     const { messages } = await api(`/api/chat/${state.sessionId}`);
     $("#messages").replaceChildren();
-    for (const m of messages) addMessage(m.role, m.content);
-    if (!messages.length) newChat();
+    for (const m of messages) {
+      if (!["user", "assistant"].includes(m.role) || !m.content) continue;
+      addMessage(m.role, m.role === "user" ? m.content.replace(/ \[D\d{4}\]$/, "") : m.content);  // hide card dish ids
+    }
+    if (!messages.length) newChat(); else loadSuggestions();
   } catch { newChat(); }
 }
 
 // ---------- cart and order panels ----------
+let cartNoteShown = false;
+async function changeQuantity(item, quantity) {
+  try {
+    renderCart(await api(`/api/cart/items/${encodeURIComponent(item.dish_id)}`, { method: "PATCH", body: { quantity } }));
+    // Any earlier preview no longer matches the cart (the server would refuse it too): lock it.
+    document.querySelectorAll(".preview-card button").forEach((btn) => { btn.disabled = true; });
+    state.confirmRow?.set("Cart changed: preview again", "st-run");
+    state.confirmRow = null;
+    if (!cartNoteShown) { addNote("You changed the cart. Tap “Preview order” when you're ready, and Genie will show the new total."); cartNoteShown = true; }
+  } catch (err) { addProblem(err.message, null); }
+}
+
 function renderCart(cart) {
   const box = $("#cart");
-  if (!cart || !cart.items.length) { box.className = "muted"; box.replaceChildren("Empty"); return; }
+  const fab = $("#cart-fab-text");
+  if (!cart || !cart.items.length) {
+    box.className = "muted"; box.replaceChildren("Empty. Ask Genie for something tasty.");
+    fab.textContent = "Cart";
+    $("#cart-fab").classList.add("hidden");
+    return;
+  }
+  fab.textContent = `${cart.item_count} item(s) · ${rupees(cart.total)}`;
+  $("#cart-fab").classList.remove("hidden");
   box.className = "";
   box.replaceChildren(
-    el("div", { class: "muted small" }, cart.restaurant_name),
-    ...cart.items.map((i) => el("div", { class: "line" }, el("span", {}, `${i.quantity} × ${i.name}`), el("span", {}, rupees(i.line_total)))),
+    el("div", { class: "cart-rest" }, cart.restaurant_name),
+    ...cart.items.map((i) => el("div", { class: "cart-line" },
+      el("span", { class: "name" }, i.name), el("span", { class: "price" }, rupees(i.line_total)),
+      el("div", { class: "ctrls" },
+        el("div", { class: "qty" },
+          el("button", { type: "button", "aria-label": `One less ${i.name}`, onclick: () => changeQuantity(i, i.quantity - 1) }, "−"),
+          el("span", {}, i.quantity),
+          el("button", { type: "button", "aria-label": `One more ${i.name}`, onclick: () => changeQuantity(i, i.quantity + 1) }, "+")),
+        el("button", { type: "button", class: "mini", onclick: () => send(`Replace ${i.name} with something similar`) }, "Replace"),
+        el("button", { type: "button", class: "mini", onclick: () => changeQuantity(i, 0) }, "Remove")))),
     el("div", { class: "line total" }, el("span", {}, "Total"), el("span", {}, rupees(cart.total))),
     cart.eta_minutes ? el("div", { class: "muted small" }, `Arrives in about ${cart.eta_minutes} min`) : "",
-    ...cart.warnings.map((w) => el("div", { class: "warn" }, `⚠ ${w}`)),
+    ...cart.warnings.map((w) => el("div", { class: "warn" }, w)),
+    el("div", { class: "cart-actions" },
+      el("button", { type: "button", class: "primary", onclick: () => { closeDrawer(); send("Show me the order preview"); } }, "Preview order"),
+      el("button", { type: "button", onclick: async () => { renderCart(await api("/api/cart", { method: "DELETE" })); } }, "Clear")),
   );
 }
 
@@ -330,8 +621,9 @@ function renderOrder(order) {
     order.status === "CANCELLED"
       ? el("div", { class: "warn" }, "Cancelled")
       : el("ul", { class: "steps" }, ...STEPS.map((s, i) =>
-          el("li", { class: `${i <= reached ? "done" : ""} ${i === reached ? "current" : ""}` }, s.replaceAll("_", " ").toLowerCase()))),
+          el("li", { class: `${i <= reached ? "done" : ""} ${i === reached ? "current" : ""}` }, pretty(s).toLowerCase()))),
     order.minutes_remaining ? el("div", { class: "muted small" }, `About ${order.minutes_remaining} min to go`) : "",
+    order.can_cancel ? el("div", { class: "cart-actions" }, el("button", { type: "button", onclick: () => send(`Cancel order ${order.order_id}`) }, "Cancel order")) : "",
   );
 }
 
@@ -344,11 +636,52 @@ async function trackOrder(orderId) {
     let first = true;
     await readSSE(res, (order) => {
       renderOrder(order);
-      if (!first) addMessage("assistant", `Order ${order.order_id}: ${order.status.replaceAll("_", " ").toLowerCase()}.`);
+      if (!first) addNote(`Order ${order.order_id}: ${pretty(order.status).toLowerCase()}`);
       first = false;
     });
   } catch { /* tracking is best-effort */ }
   if (state.trackingOrder === orderId) state.trackingOrder = null;
+}
+
+// Mobile: the cart and order panels slide up as a drawer.
+function openDrawer() { $("#side").classList.add("open"); $("#drawer-backdrop").classList.remove("hidden"); }
+function closeDrawer() { $("#side").classList.remove("open"); $("#drawer-backdrop").classList.add("hidden"); }
+
+// ---------- preferences ----------
+function updateProfileLine() {
+  const u = state.user;
+  $("#profile-line").textContent = profileText({ ...u, budget: u.default_budget });
+}
+
+function setupProfile() {
+  const dialog = $("#profile-dialog");
+  const form = $("#profile-form");
+  $("#profile-chip").addEventListener("click", () => {
+    const u = state.user;
+    form.name.value = u.name || ""; form.address.value = u.address || "";
+    form.city.value = u.city; form.diet.value = u.diet; form.default_budget.value = u.default_budget;
+    form.querySelectorAll("[data-allergens] input").forEach((i) => { i.checked = u.allergens.includes(i.value); });
+    $("#profile-error").textContent = "";
+    dialog.showModal();
+  });
+  $("#profile-cancel").addEventListener("click", () => dialog.close());
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      state.user = await api("/api/me", {
+        method: "PATCH",
+        body: {
+          name: form.name.value, address: form.address.value, city: form.city.value, diet: form.diet.value,
+          allergens: checked(form), default_budget: Number(form.default_budget.value) || 0,
+        },
+      });
+      dialog.close();
+      updateProfileLine();
+      addNote("Preferences saved. Genie and every safety check use them from your next message.");
+      loadSuggestions();
+      renderCart(await api("/api/cart"));
+    } catch (err) { $("#profile-error").textContent = err.message; }
+  });
 }
 
 // ---------- voice (bonus) ----------
@@ -367,12 +700,7 @@ function voiceHint(text, tone = "") {
 
 // Text that sounds right when read out: no markdown stars, no emoji, "Rs" said as rupees.
 function speakable(text) {
-  return text
-    .replace(/[*_`#]/g, "")
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/\bRs\.? ?(\d)/g, "rupees $1")
-    .replace(/\s+/g, " ")
-    .trim();
+  return text.replace(/[*_`#]/g, "").replace(/\p{Extended_Pictographic}/gu, "").replace(/\bRs\.? ?(\d)/g, "rupees $1").replace(/\s+/g, " ").trim();
 }
 
 function speak(text, force = false) {
@@ -412,12 +740,11 @@ function setupVoice() {
   }
 
   const rec = new Recognition();
-  rec.interimResults = true;  // show words as they are spoken
-  rec.continuous = false;     // stop by itself after a pause
+  rec.interimResults = true;
+  rec.continuous = false;
   let heard = "";
   let gotWords = false;
   let failed = false;
-
   const MESSAGES = {
     "not-allowed": "The microphone is blocked. Click the icon left of the address bar and allow the microphone.",
     "service-not-allowed": "The microphone is blocked. Click the icon left of the address bar and allow the microphone.",
@@ -425,7 +752,6 @@ function setupVoice() {
     "audio-capture": "No microphone found. Check that one is connected.",
     "network": "Voice needs an internet connection. You can type instead.",
   };
-
   rec.onstart = () => {
     voice.listening = true;
     mic.classList.add("listening");
@@ -452,63 +778,22 @@ function setupVoice() {
     mic.setAttribute("aria-pressed", "false");
     input.placeholder = placeholder;
     const text = (heard || (gotWords ? input.value : "")).trim();
-    if (text && !failed) {
-      voiceHint("");
-      input.value = "";
-      voice.fromVoice = true;
-      send(text);
-    } else if (!failed) {
-      voiceHint("");
-    }
+    if (text && !failed) { voiceHint(""); input.value = ""; voice.fromVoice = true; send(text); }
+    else if (!failed) voiceHint("");
   };
-
   mic.addEventListener("click", () => {
     if (voice.listening) { rec.stop(); return; }
     if (state.busy) return;
-    if ("speechSynthesis" in window) speechSynthesis.cancel();  // don't listen to Genie talking
-    heard = "";
-    gotWords = false;
-    failed = false;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    heard = ""; gotWords = false; failed = false;
     rec.lang = VOICE_LANGS[voice.langIdx].code;
     try { rec.start(); } catch { /* already starting */ }
   });
 }
 
-// ---------- food theme (decorative, drawn with emoji: no image downloads) ----------
-const FOODS = ["🍛", "🍕", "🍜", "🥗", "🍩", "🌮", "🍔", "🥟", "🍢", "🧁", "🍲", "🥘", "🍦", "🥭", "🌶️", "🫓", "🍤", "🥞"];
-
-function drawFoodSky() {
-  const sky = $("#food-sky");
-  if (!sky || sky.childElementCount) return;
-  const count = window.innerWidth < 700 ? 12 : 22;
-  for (let i = 0; i < count; i++) {
-    const s = document.createElement("span");
-    s.textContent = FOODS[i % FOODS.length];
-    const size = 28 + Math.random() * 46;
-    s.style.left = `${Math.random() * 96}%`;
-    s.style.fontSize = `${size}px`;
-    s.style.animationDuration = `${14 + Math.random() * 16}s`;
-    s.style.animationDelay = `${-Math.random() * 30}s`;  // start mid-flight, so the sky is full at once
-    s.style.setProperty("--o", (0.55 + Math.random() * 0.4).toFixed(2));
-    s.style.setProperty("--spin", `${Math.random() > 0.5 ? "" : "-"}${90 + Math.round(Math.random() * 270)}deg`);
-    sky.appendChild(s);
-  }
-}
-
-function setFoodPattern() {
-  // A faint tile of food emoji behind the chat, as an inline SVG.
-  const items = [["🍕", 20, 44], ["🥗", 120, 30], ["🍜", 70, 110], ["🧁", 170, 130], ["🌮", 18, 180], ["🍛", 120, 200]];
-  const text = items.map(([e, x, y]) => `<text x="${x}" y="${y}" font-size="30" opacity=".10">${e}</text>`).join("");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">${text}</svg>`;
-  document.documentElement.style.setProperty("--food-pattern", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
-}
-
 // ---------- start ----------
 async function boot() {
-  drawFoodSky();
-  setFoodPattern();
   if (!state.token) {
-    document.body.classList.remove("in-app");
     $("#auth").classList.remove("hidden");
     $("#app").classList.add("hidden");
     return;
@@ -522,10 +807,7 @@ async function boot() {
   }
   $("#auth").classList.add("hidden");
   $("#app").classList.remove("hidden");
-  document.body.classList.add("in-app");
-  const u = state.user;
-  $("#profile-line").textContent =
-    `${u.city} · ${DIETS[u.diet] || u.diet} · allergies: ${u.allergens.length ? u.allergens.join(", ") : "none"} · budget ${rupees(u.default_budget)}`;
+  updateProfileLine();
   await restoreChat();
   renderCart(await api("/api/cart"));
   try {
@@ -538,6 +820,7 @@ async function boot() {
 }
 
 setupAuth();
+setupProfile();
 setupVoice();
 $("#chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -547,6 +830,9 @@ $("#chat-form").addEventListener("submit", (e) => {
   send(text);
 });
 $("#new-chat").addEventListener("click", newChat);
+$("#cart-fab").addEventListener("click", openDrawer);
+$("#close-drawer").addEventListener("click", closeDrawer);
+$("#drawer-backdrop").addEventListener("click", closeDrawer);
 $("#logout").addEventListener("click", async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch { /* already gone */ }
   localStorage.removeItem("tg_token");

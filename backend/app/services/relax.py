@@ -169,6 +169,7 @@ def alternatives(
             dish_name=c.dish.name,
             restaurant_id=c.restaurant.id,
             restaurant_name=c.restaurant.name,
+            cuisine=c.restaurant.cuisine,
             price=c.dish.price,
             eta_minutes=c.eta,
             spice_level=c.dish.spice_level,

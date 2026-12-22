@@ -50,8 +50,10 @@ There are three surfaces: REST for the web app, MCP for any assistant, and chat 
 → load the chat history and the OrderGate state
 → ask the LLM with the 11 MCP tool schemas
 → for each tool call: `OrderGate.check()` → `mcp.call_tool()` (the same registry as `/mcp`) → `OrderGate.record_tool()`
-→ stream every step to the browser as SSE
+→ stream every step to the browser as SSE (text, status, each tool call and its result with its duration, cart, order)
 → save the history.
+
+Two requests skip the LLM, because their meaning is certain: a plain "yes" right after Genie asked to place a preview, and a card's *Add to cart* (`Add 1 × Dish from Restaurant [D0123]`). Both run the same MCP tools through the same OrderGate. The browser builds its cards and the "Genie activity" panel from the tool results it was sent, so what the user sees is what the tools returned, not a summary written by the model.
 
 ## Data model
 
@@ -148,12 +150,14 @@ backend/app/
   profiles.py        diet / allergen / city normalisation
   guardrails.py      diet + allergen rules, Rs 2,000 limit, injection cleaning
   geo.py             haversine, ETA
-  services/          catalog.py · cart.py · orders.py (+ simulator)
+  services/          catalog.py · cart.py · orders.py (+ simulator) · relax.py (alternatives) · suggestions.py
   mcp_server.py      the MCP tools and the /mcp ASGI endpoint
-  agent/             genie.py (loop) · policy.py (OrderGate) · llm.py · tools.py
+  agent/             genie.py (loop) · policy.py (OrderGate) · shortcuts.py (yes / card add) · llm.py · tools.py
   routers/           auth, eval token, commerce REST, chat
-  static/            the Genie web app
+  static/            the Genie web app (plain HTML/CSS/JS, no build step; drawings are inline SVG)
 backend/evals/run_evals.py   M6 eval script
+backend/evals/mcp_scenarios.py   22 MCP integration scenarios (raw JSON-RPC)
+backend/evals/hidden_tests.py    15 hidden-test style checks with the official MCP SDK client
 backend/scripts/mcp_smoke.py end-to-end MCP check with the official client
 backend/tests/               pytest suite (unit + API + MCP + agent with a fake LLM)
 ```
