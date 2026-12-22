@@ -22,8 +22,20 @@ from app.deps import CurrentUser, DbSession
 from app.guardrails import MAX_QTY_PER_ITEM
 from app.models import User
 from app.services import cart, catalog, orders, preferences
+from app.services.suggestions import meal_slot, suggestions_for
 
 router = APIRouter(prefix="/api", tags=["commerce"])
+
+
+class Suggestions(BaseModel):
+    meal: str = Field(description="breakfast, lunch, evening snack, dinner or late-night bite (IST)")
+    suggestions: list[str]
+
+
+@router.get("/suggestions", response_model=Suggestions)
+def suggestions(user: CurrentUser, db: DbSession) -> Suggestions:
+    """Quick-start prompts for this user: their city, diet and allergens, usual orders and the time of day."""
+    return Suggestions(meal=meal_slot()[0], suggestions=suggestions_for(db, user))
 
 
 @router.get("/restaurants", response_model=SearchResult)

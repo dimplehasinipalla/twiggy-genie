@@ -5,11 +5,11 @@
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"];
 const DIETS = { veg: "Vegetarian", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-veg" };
 const ALLERGENS = ["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"];
-const SUGGESTIONS = [
+// Shown only if /api/suggestions can't be reached; deliberately diet-neutral.
+const FALLBACK_SUGGESTIONS = [
   "Something spicy under Rs 300 that arrives in 30 minutes",
-  "Chicken biryani for two",
-  "A light Jain lunch",
-  "A dessert under Rs 150",
+  "A light lunch under Rs 250",
+  "Surprise me with something popular",
 ];
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
@@ -285,7 +285,15 @@ function newChat() {
   localStorage.removeItem("tg_session");
   $("#messages").replaceChildren();
   addMessage("assistant", "Hi! I'm Genie. Tell me what you feel like eating: a dish, a cuisine, a budget or how fast you need it.");
-  $("#suggestions").replaceChildren(...SUGGESTIONS.map((s) => el("button", { type: "button", onclick: () => send(s) }, s)));
+  loadSuggestions();
+}
+
+// Quick prompts built on the server for this user: their city, diet, allergens, usual orders and
+// the time of day. A vegetarian never sees a chicken dish here.
+async function loadSuggestions() {
+  let tips = FALLBACK_SUGGESTIONS;
+  try { tips = (await api("/api/suggestions")).suggestions; } catch { /* keep the fallback */ }
+  $("#suggestions").replaceChildren(...tips.map((s) => el("button", { type: "button", onclick: () => send(s) }, s)));
 }
 
 async function restoreChat() {
