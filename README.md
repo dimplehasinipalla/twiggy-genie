@@ -166,12 +166,16 @@ The Rs 2,000 second confirmation is tested in code (`tests/test_genie.py`, `test
 
 ## AI usage log
 
-| Area | What AI (Claude Code) did | What I checked or decided |
+I built this with **Claude Code** (Claude Opus 5.5) as my pair programmer. Claude wrote most of the code, tests and docs. I chose the direction, set up every account and secret, made the product decisions, and tested the result.
+
+| Area | What AI (Claude Code) did | What I did, checked or decided |
 |---|---|---|
-| Brief and dataset analysis | Extracted the exact tool names, endpoints and scoring; profiled the dataset and found the 8 injected descriptions, 9 closed restaurants, `spice_level` 0, duplicate dish names and the missing "Spice House 7" | *(fill in)* |
-| Day 1: auth, data model, seed | Scaffolded FastAPI, models, scrypt + hashed tokens, the eval-token contract, tests | *(fill in)* |
-| Commerce API and guardrails | Wrote the services, ETA, cart rules, confirmation flow, simulator, tests | *(fill in)* |
-| MCP server | Read the MCP SDK 2.x source (FastMCP was renamed to MCPServer), prototyped auth through request headers, fixed the `/mcp` → `/mcp/` redirect | *(fill in)* |
-| Genie | Agent loop, OrderGate, streaming, the web app | *(fill in)* |
-| Evals | Script and checks | *(fill in: one failure you saw and what you changed)* |
-| Where I didn't use AI | | *(fill in)* |
+| Brief and dataset analysis | Extracted the exact tool names, endpoints and scoring rules. Profiled the dataset and found the 8 injected descriptions, the 9 closed restaurants, `spice_level` 0, duplicate dish names, and the missing "Spice House 7". | Read the brief and the scoring page, downloaded the dataset, and logged in to the contest portal. Chose to aim for the 26 Dec deadline, since the rules page and the dashboard disagree. |
+| Stack and setup | Proposed the stack and wrote the deploy configs (Dockerfile, `render.yaml`, CI). | Chose **Python + FastAPI** over the recommended TypeScript. Created the GitHub repo and the **Neon** Postgres database in Singapore. Kept all secrets in `.env` and the host's settings, never in the repo or the chat. |
+| Day 1: auth, data model, seed | Scaffolded FastAPI, the models, scrypt passwords, hashed tokens, the eval-token contract, and tests. | *(add what you reviewed or tested, e.g. signing up and logging in on the live site)* |
+| Commerce API and guardrails | Wrote the services, ETA, cart rules, the confirmation flow, the order simulator, and tests. | *(add what you checked, e.g. that a peanut dish is refused for a peanut-allergic user)* |
+| MCP server | Read the MCP SDK 2.x source (FastMCP was renamed to MCPServer), wired bearer auth through the request headers, and fixed the `/mcp` → `/mcp/` redirect. | *(add how you tried it, e.g. MCP Inspector with a token from `/api/eval/token`)* |
+| Genie | Wrote the agent loop, OrderGate (the code-level "yes" check), streaming, the web app, and preference memory. | Made the product rules: always preview, wait for a clear yes, ask again above Rs 2,000, and keep a fixed delivery address. *(add anything you tried in the chat)* |
+| Deploy | Debugged the live deploy: the retired `gemini-2.5-flash` model (404), and Gemini 3's `thought_signature` that must be echoed back (400). | Chose **Render's free plan** over Railway's paid plan. Signed in to Render, Neon and Google AI Studio myself. Created the Gemini key and pasted the database URL and key into Render. |
+| Evals | Wrote the eval script, ran it 3 times on the live site, diagnosed the failures and fixed them: the `]}` reply, Hinglish replies to English users, a step-limit loop, and the eval wrongly failing 5 requests the dataset can't satisfy. | *(in your own words: the failure you'll talk about in the walkthrough, e.g. #21, and why the fix is safe)* |
+| Where I didn't use AI | | Accounts, sign-ins and secrets (passwords, database URL, API key), the choice of host and stack, and the submission. |
