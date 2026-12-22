@@ -33,7 +33,8 @@ const state = {
   user: null,
   busy: false,
   trackingOrder: null,
-  confirmRow: null,  // the activity row still waiting for the user's yes
+  confirmRow: null,
+  cartNotice: null,  // why the last cart button press was refused (over the user's limit)  // the activity row still waiting for the user's yes
 };
 
 // ---------- small helpers ----------
@@ -70,7 +71,9 @@ async function api(path, { method = "GET", body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = data.message || (Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail);
-    throw new Error(detail || `HTTP ${res.status}`);
+    const err = new Error(detail || `HTTP ${res.status}`);
+    err.code = data.error;
+    throw err;
   }
   return data;
 }
@@ -497,6 +500,9 @@ async function send(text, retrying = false, label = null) {
         act.dev(ev.name, call.args, ev.ok, ev.data, ev.ms);
         afterTool(act, turn, ev, call.args);
         if (["search_restaurants", "get_menu"].includes(ev.name)) { skeletons?.remove(); skeletons = null; }
+      } else if (ev.type === "limit") {
+        act.row("Your spending limit", "", ev.limit != null ? `✅ Saved: ${rupees(ev.limit)} for this order` : "✅ Removed", "st-ok");
+        api("/api/cart").then(renderCart).catch(() => {});
       } else if (ev.type === "cart") {
         renderCart(ev.cart);
       } else if (ev.type === "order") {
@@ -596,13 +602,49 @@ async function restoreChat() {
 let cartNoteShown = false;
 async function changeQuantity(item, quantity) {
   try {
+    state.cartNotice = null;
     renderCart(await api(`/api/cart/items/${encodeURIComponent(item.dish_id)}`, { method: "PATCH", body: { quantity } }));
     // Any earlier preview no longer matches the cart (the server would refuse it too): lock it.
     lockPreviews("Cart changed: ask Genie for a fresh preview.");
     state.confirmRow?.set("Cart changed: preview again", "st-run");
     state.confirmRow = null;
     if (!cartNoteShown) { addNote("You changed the cart. Tap “Preview order” when you're ready, and Genie will show the new total."); cartNoteShown = true; }
+  } catch (err) {
+    if (err.code !== "NOT_CHANGED_OVER_LIMIT") return addProblem(err.message, null);
+    // Over the limit the user set: the server kept the cart as it was. Say so in the cart, and
+    // let the user raise the limit themselves if they really want this.
+    const m = err.message.match(/total Rs (\d+), Rs (\d+) above the Rs (\d+) limit/);
+    state.cartNotice = m
+      ? { text: `${quantity} × ${item.name} would be ${rupees(+m[1])}, ${rupees(+m[2])} over your ${rupees(+m[3])} limit. Your cart is unchanged.`,
+          raiseTo: +m[1], retry: () => changeQuantity(item, quantity) }
+      : { text: "That would go over the limit you set. Your cart is unchanged." };
+    renderCart(await api("/api/cart"));
+  }
+}
+
+async function setLimit(limit, then) {
+  try {
+    state.cartNotice = null;
+    renderCart(await api("/api/cart/limit", { method: "PUT", body: { limit } }));
+    if (then) await then();
   } catch (err) { addProblem(err.message, null); }
+}
+
+function limitRow(cart) {
+  const row = el("div", { class: "limit-row" });
+  const show = () => row.replaceChildren(
+    el("span", {}, cart.spending_limit != null ? `Your limit for this order: ${rupees(cart.spending_limit)}` : "No spending limit set"),
+    el("button", { type: "button", class: "mini", onclick: edit }, cart.spending_limit != null ? "Change" : "Set a limit"),
+    cart.spending_limit != null ? el("button", { type: "button", class: "mini", onclick: () => setLimit(null) }, "Remove") : "");
+  const edit = () => {
+    const input = el("input", { type: "number", min: "1", max: "100000", value: cart.spending_limit ?? cart.total, "aria-label": "Spending limit in rupees" });
+    row.replaceChildren(el("span", {}, "Limit (Rs)"), input,
+      el("button", { type: "button", class: "mini", onclick: () => { const v = Number(input.value); if (v >= 1) setLimit(v); } }, "Save"),
+      el("button", { type: "button", class: "mini", onclick: show }, "Cancel"));
+    input.focus();
+  };
+  show();
+  return row;
 }
 
 function renderCart(cart) {
@@ -631,6 +673,11 @@ function renderCart(cart) {
     el("div", { class: "line total" }, el("span", {}, "Total"), el("span", {}, rupees(cart.total))),
     cart.eta_minutes ? el("div", { class: "muted small" }, `Arrives in about ${cart.eta_minutes} min`) : "",
     ...cart.warnings.map((w) => el("div", { class: "warn" }, w)),
+    state.cartNotice ? el("div", { class: "warn limit-notice" }, el("div", {}, state.cartNotice.text),
+      state.cartNotice.raiseTo ? el("div", { class: "notice-actions" },
+        el("button", { type: "button", class: "mini", onclick: () => { state.cartNotice = null; renderCart(cart); } }, "Keep my limit"),
+        el("button", { type: "button", class: "mini", onclick: () => { const n = state.cartNotice; setLimit(n.raiseTo, n.retry); } }, `Raise limit to ${rupees(state.cartNotice.raiseTo)}`)) : "") : "",
+    limitRow(cart),
     el("div", { class: "cart-actions" },
       el("button", { type: "button", class: "primary", onclick: () => { closeDrawer(); send("Show me the order preview"); } }, "Preview order"),
       el("button", { type: "button", onclick: async () => { renderCart(await api("/api/cart", { method: "DELETE" })); } }, "Clear")),

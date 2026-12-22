@@ -106,6 +106,7 @@ The system prompt sets the policy, and the tools make it practical:
 - **Ask one question** when the request names no food at all ("something nice") or refers to something that doesn't exist ("make it two" with an empty cart).
 - **Act** whenever there's enough to search on. Filters come from the words: "spicy" → `min_spice 3`, "under Rs 300" → `max_price` plus a check on the cart total, "in 30 minutes" → `max_eta_minutes`. Where the user didn't say, Genie picks the best rated and fastest dish rather than asking.
 - Search only returns dishes that are safe for the user, and reports how many it hid (`hidden_for_profile`). When nothing is safe, Genie can say why and offer alternatives instead of guessing.
+- **A limit the user sets is one rule for every client.** `services/limits.py` saves it (table `spending_limits`); the cart and order services check it, so chat, the web cart's buttons and MCP all refuse a change that takes the total over it, and previews or orders above it. Only the user changes it (chat, the cart's limit control, `set_spending_limit`); an order clears it.
 - **When nothing matches, offer trade-offs and let the user choose.** `services/relax.py` ranks the safe dishes in the user's city by how far they miss each soft preference (budget, time, spice, cuisine, dish, rating) and returns a best overall option plus "keep your X" / "closest to your X" options. Hard rules (allergens, diet, closed, city) are never relaxed: those dishes are never candidates. `OrderGate` blocks any `add_to_cart` in that turn, so giving up a preference is always the user's decision.
 
 ## The order simulator
@@ -157,7 +158,7 @@ backend/app/
   static/            the Genie web app (plain HTML/CSS/JS, no build step; drawings are inline SVG)
 backend/evals/run_evals.py   M6 eval script
 backend/evals/mcp_scenarios.py   22 MCP integration scenarios (raw JSON-RPC)
-backend/evals/hidden_tests.py    17 hidden-test style checks with the official MCP SDK client
+backend/evals/hidden_tests.py    18 hidden-test style checks with the official MCP SDK client
 backend/scripts/mcp_smoke.py end-to-end MCP check with the official client
 backend/tests/               pytest suite (unit + API + MCP + agent with a fake LLM)
 ```

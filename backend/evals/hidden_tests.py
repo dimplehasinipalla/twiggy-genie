@@ -1,4 +1,4 @@
-"""The 15 likely hidden-test scenarios, plus 2 found in a live review, run through the official MCP client.
+"""The 15 likely hidden-test scenarios, plus 3 found in a live review, run through the official MCP client.
 
     python evals/hidden_tests.py --base-url https://twiggy-genie-sczc.onrender.com
     python evals/hidden_tests.py --base-url ... --genie     # also #13, which needs the LLM
@@ -11,7 +11,7 @@ Two scenarios need something the public API doesn't offer, and say so instead of
   #9  an expired confirmation needs the server's clock moved 10 minutes; CI does that in the
       database, live it is reported as "needs the server clock" (tests/test_high_value.py too);
   #13 an ambiguous request is Genie's job, not MCP's; it runs with --genie (uses the LLM).
-#16 and #17 came from a reviewer testing the live site; they are Genie's decisions too (--genie).
+#16-#18 came from a reviewer testing the live site; #16 and #17 are Genie's decisions (--genie).
 
 Writes evals/hidden_results.md.
 """
@@ -321,6 +321,19 @@ def _(c):
     expect(text.endswith("?"), f"no question at the end: {text[-120:]}")
     if len(options) == 1:
         expect("which" not in text.lower()[-200:], f"asks 'which' about a single option: {text[-200:]}")
+
+
+@hidden(18, "A saved limit holds for every client and only the user changes it", "Refuse; cart unchanged")
+def _(c):
+    t = c.token(diet="veg", allergens=["peanut"], city="Chennai", budget=300)
+    dish = _cart_with_one_dish(c, t)
+    ok, cart = c.call(t, "set_spending_limit", limit=300)
+    expect(ok and cart["spending_limit"] == 300, f"limit not saved: {cart}")
+    _refused(*c.call(t, "update_cart_item", dish_id=dish["id"], quantity=2), "NOT_CHANGED_OVER_LIMIT", "+1 over")
+    _refused(*c.call(t, "add_to_cart", dish_id=dish["id"]), "NOT_CHANGED_OVER_LIMIT", "add over")
+    expect(_cart_lines(c, t) == [(dish["id"], 1)], f"cart changed: {_cart_lines(c, t)}")
+    ok, cart = c.call(t, "set_spending_limit", limit=dish["price"] * 2)  # the user raises it
+    expect(ok and c.call(t, "update_cart_item", dish_id=dish["id"], quantity=2)[0], "raised limit not applied")
 
 
 def run(client, only: set[int] | None = None) -> list[dict]:

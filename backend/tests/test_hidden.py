@@ -1,4 +1,4 @@
-"""The 17 hidden-test scenarios (15 likely ones, 2 from a live review) of evals/hidden_tests.py, run in-process on every test run.
+"""The 18 hidden-test scenarios (15 likely ones, 3 from a live review) of evals/hidden_tests.py, run in-process on every test run.
 
 Live they run through the official MCP SDK client: `python evals/hidden_tests.py --base-url ...`.
 Here #9 (expired confirmation) moves the preview's expiry in the database; #13 needs the LLM.
@@ -38,7 +38,7 @@ def hidden_client(client):
 
 
 def test_there_are_15_scenarios():
-    assert [t[0] for t in suite.TESTS] == list(range(1, 18))
+    assert [t[0] for t in suite.TESTS] == list(range(1, 19))
 
 
 @pytest.mark.parametrize("number,scenario,expected,run", suite.TESTS, ids=[f"{t[0]:02d}" for t in suite.TESTS])

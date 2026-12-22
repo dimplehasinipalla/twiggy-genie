@@ -31,7 +31,7 @@ from app.guardrails import MAX_QTY_PER_ITEM
 from app.models import User
 from app.schemas import UserOut
 from app.security import user_from_token
-from app.services import cart, catalog, orders, preferences
+from app.services import cart, catalog, limits, orders, preferences
 
 INSTRUCTIONS = """Twiggy food delivery tools. You act for one signed-in user (their profile has city, address,
 diet, allergens and a default budget; see get_profile).
@@ -227,6 +227,28 @@ def update_cart_item(
 def clear_cart(ctx: Context) -> CartView:
     """Remove everything from the cart."""
     return _as_user(ctx, cart.clear_cart)
+
+
+@mcp.tool()
+def set_spending_limit(
+    ctx: Context,
+    limit: Annotated[
+        int | None,
+        Field(description="The most the user will spend on this order, in rupees; null removes it", ge=1, le=100_000),
+    ],
+) -> CartView:
+    """Set or remove the user's spending limit for this order. Only when the user asks, with the amount they said.
+
+    While it is set, add_to_cart / update_cart_item refuse a change that takes the total over it
+    (NOT_CHANGED_OVER_LIMIT, the cart stays as it was), and preview_order / place_order refuse a
+    total over it (OVER_SPENDING_LIMIT). It is cleared when an order is placed. Returns the cart.
+    """
+
+    def run(db, user):
+        limits.set_limit(db, user, limit, "mcp")
+        return cart.cart_view(db, user)
+
+    return _as_user(ctx, run)
 
 
 @mcp.tool()

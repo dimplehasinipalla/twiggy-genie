@@ -75,6 +75,19 @@ def preview_reply(preview: dict, added: bool = False) -> str:
     return text
 
 
+def over_limit_reply(error_text: str) -> str:
+    """A cart change refused because it would go over the limit the user set."""
+    m = re.search(r"(\d+) x (.+?) would make the total Rs (\d+), Rs (\d+) above the Rs (\d+) limit", error_text)
+    if not m:
+        return "That would go over the spending limit you set, so I've kept your cart as it is."
+    qty, name, total, over, limit = m.groups()
+    return (
+        f"{qty} x {name} would make the total {_money(int(total))}, {_money(int(over))} over the "
+        f"{_money(int(limit))} limit you set, so I've kept your cart as it is. Would you like me to find "
+        f"something that fits in {_money(int(limit))}, or raise your limit?"
+    )
+
+
 def placed_reply(order: dict) -> str:
     return (
         f"Done! Order {order['order_id']} is placed with {order['restaurant_name']}: total "

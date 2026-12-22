@@ -10,6 +10,7 @@ from app.errors import DomainError, not_found
 from app.geo import eta_minutes, haversine_km
 from app.guardrails import HIGH_VALUE_LIMIT, MAX_ITEMS_PER_ORDER, MAX_QTY_PER_ITEM, dish_violations
 from app.models import CartItem, Dish, User
+from app.services import limits
 
 
 def _lines(db: Session, user: User) -> list[CartItem]:
@@ -56,6 +57,14 @@ def _check_dish_can_be_ordered(db: Session, user: User, dish: Dish) -> None:
         )
 
 
+def _total(lines: list[CartItem]) -> int:
+    return sum(li.dish.price * li.quantity for li in lines)
+
+
+def _kept(lines: list[CartItem]) -> str:
+    return ", ".join(f"{li.quantity} x {li.dish.name}" for li in lines)
+
+
 def cart_view(db: Session, user: User) -> CartView:
     lines = _lines(db, user)
     items = [
@@ -82,6 +91,9 @@ def cart_view(db: Session, user: User) -> CartView:
         for li in lines:
             for reason in dish_violations(user, li.dish):
                 warnings.append(f"{li.dish.name} {reason}; remove it before ordering.")
+    limit = limits.get_limit(db, user)
+    if limit is not None and total > limit:
+        warnings.append(f"Total Rs {total} is above the Rs {limit} limit you set; reduce it or change the limit.")
     if total > user.default_budget:
         warnings.append(f"Total Rs {total} is above your usual budget of Rs {user.default_budget}.")
     if total > HIGH_VALUE_LIMIT:
@@ -95,6 +107,7 @@ def cart_view(db: Session, user: User) -> CartView:
         eta_minutes=eta,
         budget=user.default_budget,
         over_budget=total > user.default_budget,
+        spending_limit=limit,
         high_value=total > HIGH_VALUE_LIMIT,
         warnings=warnings,
     )
@@ -116,23 +129,26 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
 
     lines = _lines(db, user)
     other = [li for li in lines if li.dish.restaurant_id != dish.restaurant_id]
-    if other:
-        if not replace_cart:
-            raise DomainError(
-                "DIFFERENT_RESTAURANT",
-                f"The cart has items from {other[0].dish.restaurant.name}. A cart holds one restaurant at a time; "
-                "ask the user, then call again with replace_cart=true to empty it first.",
-                409,
-            )
-        db.execute(delete(CartItem).where(CartItem.user_id == user.id))
-        lines = []
-
-    existing = next((li for li in lines if li.dish_id == dish.id), None)
+    if other and not replace_cart:
+        raise DomainError(
+            "DIFFERENT_RESTAURANT",
+            f"The cart has items from {other[0].dish.restaurant.name}. A cart holds one restaurant at a time; "
+            "ask the user, then call again with replace_cart=true to empty it first.",
+            409,
+        )
+    kept = [] if other else lines  # replace_cart empties the cart first
+    existing = next((li for li in kept if li.dish_id == dish.id), None)
     new_qty = quantity + (existing.quantity if existing else 0)
     if new_qty > MAX_QTY_PER_ITEM:
         raise DomainError("QUANTITY_LIMIT", f"At most {MAX_QTY_PER_ITEM} of one dish per order.")
-    if sum(li.quantity for li in lines) + quantity > MAX_ITEMS_PER_ORDER:
+    if sum(li.quantity for li in kept) + quantity > MAX_ITEMS_PER_ORDER:
         raise DomainError("QUANTITY_LIMIT", f"At most {MAX_ITEMS_PER_ORDER} items per order.")
+    # Checked before anything is written, so a refused add leaves the cart exactly as it was.
+    limits.ensure_change_within(
+        db, user, f"{new_qty} x {dish.name}", _total(kept) + dish.price * quantity, _total(lines), _kept(lines)
+    )
+    if other:
+        db.execute(delete(CartItem).where(CartItem.user_id == user.id))
 
     if existing:
         existing.quantity = new_qty
@@ -149,6 +165,10 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> Ca
     line = db.scalar(select(CartItem).where(CartItem.user_id == user.id, CartItem.dish_id == dish_id.strip().upper()))
     if line is None:
         raise DomainError("NOT_IN_CART", f"{dish_id} is not in the cart. Use add_to_cart to add it.", 404)
+    lines = _lines(db, user)
+    old_total = _total(lines)
+    new_total = old_total - line.dish.price * line.quantity + line.dish.price * quantity
+    limits.ensure_change_within(db, user, f"{quantity} x {line.dish.name}", new_total, old_total, _kept(lines))
     if quantity == 0:
         db.delete(line)
     else:

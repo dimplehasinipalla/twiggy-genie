@@ -21,7 +21,7 @@ from app.db import SessionLocal
 from app.deps import CurrentUser, DbSession
 from app.guardrails import MAX_QTY_PER_ITEM
 from app.models import User
-from app.services import cart, catalog, orders, preferences
+from app.services import cart, catalog, limits, orders, preferences
 from app.services.suggestions import meal_slot, suggestions_for
 
 router = APIRouter(prefix="/api", tags=["commerce"])
@@ -97,6 +97,17 @@ def add_item(body: AddItem, user: CurrentUser, db: DbSession) -> CartView:
 @router.patch("/cart/items/{dish_id}", response_model=CartView)
 def set_quantity(dish_id: str, body: SetQuantity, user: CurrentUser, db: DbSession) -> CartView:
     return cart.update_cart_item(db, user, dish_id, body.quantity)
+
+
+class SetLimit(BaseModel):
+    limit: int | None = Field(default=None, ge=1, le=100_000, description="Rupees; null removes the limit")
+
+
+@router.put("/cart/limit", response_model=CartView)
+def set_limit(body: SetLimit, user: CurrentUser, db: DbSession) -> CartView:
+    """The user's own spending limit for this order (the web cart's limit control)."""
+    limits.set_limit(db, user, body.limit, "web")
+    return cart.cart_view(db, user)
 
 
 @router.delete("/cart", response_model=CartView)

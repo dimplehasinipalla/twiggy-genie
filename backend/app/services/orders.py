@@ -40,6 +40,7 @@ from app.errors import DomainError, not_found
 from app.geo import eta_minutes, haversine_km
 from app.guardrails import HIGH_VALUE_LIMIT
 from app.models import CartItem, HighValueAck, Order, OrderConfirmation, OrderItem, User
+from app.services import limits
 from app.services.cart import cart_hash, cart_view, checkout_lines
 
 CONFIRMATION_TTL_MINUTES = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
@@ -55,6 +56,7 @@ CANCELLABLE = {"PLACED", "ACCEPTED"}  # once the kitchen starts cooking, it's to
 def preview_order(db: Session, user: User) -> PreviewResult:
     checkout_lines(db, user)  # raises if empty, closed, or anything breaks the guardrails
     view = cart_view(db, user)
+    limits.ensure_total_within(db, user, view.total)  # the user's own spending limit
     now = utcnow()
     # "Only the newest preview can be placed" compares created_at, so it must be strictly
     # increasing per user. Some clocks (Windows: ~16 ms ticks) give two quick previews the same time.
@@ -163,6 +165,7 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
             "The cart changed after the preview. Call preview_order again and show the new preview.",
             409,
         )
+    limits.ensure_total_within(db, user, confirmation.total)  # the limit may have been lowered since the preview
     if confirmation.total > HIGH_VALUE_LIMIT:
         _second_confirmation_stage(db, confirmation, confirm_high_value)
 
@@ -197,8 +200,9 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
         raise _already_used()
     db.add(order)
     db.execute(delete(CartItem).where(CartItem.user_id == user.id))
+    limits.clear_in_transaction(db, user)  # the limit was for this order
     try:
-        db.commit()  # one transaction: order created, confirmation spent, cart emptied
+        db.commit()  # one transaction: order created, confirmation spent, cart emptied, limit cleared
     except IntegrityError:  # UNIQUE(confirmation_id): the same order can never be stored twice
         db.rollback()
         raise _already_used() from None

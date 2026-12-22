@@ -132,10 +132,13 @@ CART_CHANGING_TOOLS = {"add_to_cart", "update_cart_item", "clear_cart"}
 _AMOUNT = (
     r"(?:rs\.?|inr|₹)?\s*(\d[\d,]{1,6})(?![\d,])"
     r"(?!\s*(?:min|mins|minute|minutes|km|kms|hr|hrs|hour|hours|people|persons|plates|items|%))"
+    # "under Rs 150 each" is a price per dish (a search filter), not a limit on the total.
+    r"(?!\s*(?:each|per\b|a (?:dish|plate|item)))"
     r"(?:\s*(?:rs|rupees|/-))?"
 )
 _CAP_BEFORE = re.compile(
-    r"\b(?:under|below|within|less than|lesser than|not more than|no more than|max(?:imum)?|at most|up ?to|budget(?: of| is)?)\s+"
+    r"\b(?:under|below|within|less than|lesser than|not more than|no more than|max(?:imum)?|at most|up ?to|"
+    r"budget(?: of| is| to)?|limit(?: of| is| to)?|(?:raise|increase|change|set|make)\s+(?:it|the limit|my limit)\s+to)\s+"
     + _AMOUNT,
     re.IGNORECASE,
 )
@@ -153,6 +156,34 @@ def spending_cap(message: str) -> int | None:
     found = [int(m.group(1).replace(",", "")) for rx in (_CAP_BEFORE, _CAP_AFTER) for m in rx.finditer(text)]
     found = [n for n in found if n >= 10]
     return min(found) if found else None
+
+
+# A limit is saved for the whole order (and the cart buttons) only when the user talks about the
+# total, a limit or a budget: "keep the total under 300", "my limit is 400". "Something spicy under
+# 300" is a search for this turn.
+_SAVED_LIMIT_WORDS = re.compile(
+    r"\b(?:total|limit|budget|spend|spending|bill)\b|\bkeep\b.{0,40}\b(?:under|below|within)\b", re.I
+)
+_CLEAR_LIMIT = re.compile(
+    r"\b(?:remove|clear|drop|forget|ignore|lift|cancel|no|without)\s+(?:the\s+|my\s+|any\s+|a\s+)?"
+    r"(?:spending\s+|budget\s+|price\s+)?(?:limit|cap)\b|\bno\s+budget\b",
+    re.IGNORECASE,
+)
+
+
+def stated_limit(message: str) -> int | None:
+    """A limit for the whole order, to save: 'keep the total under Rs 300', 'raise my limit to 400'."""
+    cap = spending_cap(message)
+    return cap if cap is not None and _SAVED_LIMIT_WORDS.search(message or "") else None
+
+
+def clears_limit(message: str) -> bool:
+    """'Remove my limit', 'no limit', 'ignore the budget cap'."""
+    return bool(_CLEAR_LIMIT.search((message or "").replace("’", "'")))
+
+
+def amounts_in(message: str) -> set[int]:
+    return {int(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", message or "")}
 
 
 def forbids_placing(message: str) -> bool:

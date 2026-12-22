@@ -119,6 +119,11 @@ class CartView(BaseModel):
     over_budget: bool
     high_value: bool = Field(description="Total above Rs 2,000: placing it needs a second explicit confirmation")
     warnings: list[str]
+    spending_limit: int | None = Field(
+        default=None,
+        description="The most the user said they will spend on this order (a hard limit; None if not set). "
+        "Cart changes, previews and orders over it are refused. Only the user changes it.",
+    )
 
 
 class PreviewResult(BaseModel):

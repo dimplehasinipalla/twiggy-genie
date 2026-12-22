@@ -85,6 +85,22 @@ class Dish(Base):
     restaurant: Mapped[Restaurant] = relationship(back_populates="dishes")
 
 
+class SpendingLimit(Base):
+    """The most the user said they want to spend on their next order ("keep the total under Rs 300").
+
+    Unlike default_budget (a soft "usual budget" that only warns), this is a hard rule: every
+    cart change, preview and order is checked against it, from chat, the web page and MCP alike.
+    Only the user changes it; it is cleared when an order is placed.
+    """
+
+    __tablename__ = "spending_limits"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(20), default="chat")  # chat, web or mcp
+    set_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class CartItem(Base):
     """One line in a user's cart. A user has exactly one cart: the set of their CartItem rows.
 
