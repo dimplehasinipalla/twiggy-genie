@@ -195,7 +195,7 @@ All runs are against the **live site** with `gemini-3.5-flash-lite` on the free 
 | Cost | $0.11 for all 40 intents (≈ $0.003 per intent; run 2: $0.19) |
 | Turns answered in code, with no LLM call | 11 of 52 |
 
-Also on the live site, re-run after the latest deploy (saved spending limit, e98b297): hidden tests **17 passed, 1 skipped** (#9 needs the server clock), including the reviewer's three cases (#16 and #17 with the real model, #18 the cart's + button); MCP scenarios **22/22**.
+Also on the live site, re-run after the latest deploy (customer messages without agent hints, and asking before pricier dishes, a0a1c9f): hidden tests **17 passed, 1 skipped** (#9 needs the server clock), including the reviewer's three cases (#16 and #17 with the real model, #18 the cart's + button); MCP scenarios **22/22**.
 
 **What the evals found, and what changed:**
 
