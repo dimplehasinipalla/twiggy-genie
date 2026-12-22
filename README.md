@@ -106,7 +106,7 @@ uvicorn app.main:app --reload
 Open http://127.0.0.1:8000. On startup the app creates its tables, loads `backend/data/*.json` and adds the demo accounts.
 
 ```powershell
-python -m pytest                        # 66 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
+python -m pytest                        # 67 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
 python scripts/mcp_smoke.py http://127.0.0.1:8000
 python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 ```

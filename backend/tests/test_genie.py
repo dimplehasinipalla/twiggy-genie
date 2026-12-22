@@ -261,3 +261,19 @@ def test_thought_signature_is_sent_back(client):
     turn(token, "what's in my cart?", llm)
     assistant = next(m for m in llm.seen[1] if m["role"] == "assistant")
     assert assistant["tool_calls"][0]["extra_content"] == {"google": {"thought_signature": "sig-view_cart"}}
+
+
+def test_malformed_reply_is_retried_once(client):
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    llm = FakeLLM(["]}", "Sorry, which cuisine would you like?"])
+    events = turn(token, "dinner", llm)
+    done = next(e for e in events if e["type"] == "done")
+    assert done["reply"] == "Sorry, which cuisine would you like?"
+    assert any(e["type"] == "text_reset" for e in events)
+    assert llm.seen[1][-1]["role"] == "system"  # the retry carried the nudge
+
+
+def test_reply_language_rule_in_prompt():
+    from app.agent.genie import SYSTEM_PROMPT
+
+    assert "English gets English" in SYSTEM_PROMPT

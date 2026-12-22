@@ -188,6 +188,9 @@ async function send(text) {
         reply += ev.delta;
         bubble.textContent = reply;
         bubble.scrollIntoView({ block: "end" });
+      } else if (ev.type === "text_reset") {
+        // The server is retrying a malformed reply: drop what was streamed so far.
+        if (bubble) { bubble.remove(); bubble = null; reply = ""; }
       } else if (ev.type === "tool_call") {
         // Text before a tool call was the model thinking aloud; start a new bubble after the tools.
         if (bubble) { bubble.classList.remove("typing"); bubble = null; reply = ""; }

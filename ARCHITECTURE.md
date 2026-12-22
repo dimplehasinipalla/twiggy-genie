@@ -18,7 +18,7 @@ flowchart LR
         SIM["Order simulator<br/>(time-based)"]
     end
 
-    LLM[("LLM<br/>OpenAI-compatible API<br/>(Gemini by default)")]
+    LLM[("LLM<br/>OpenAI-compatible API<br/>(Gemini 3.5 Flash-Lite by default)")]
     DB[("Neon Postgres")]
 
     UI -->|REST + SSE| REST
@@ -128,7 +128,7 @@ One simulated minute lasts `SIM_SECONDS_PER_MINUTE` real seconds (2 by default, 
 | Only `is_open` blocks ordering; `open_hours` is shown but not enforced | Matches the dataset README ("is_open: false must not take orders") and keeps tests deterministic at any time of day | A restaurant marked open outside its hours can still take orders. |
 | Restaurants in another city are viewable and orderable, with a warning | The contest's tests may call `get_menu R001` / `add_to_cart D0001` with any profile | Unrealistic ETAs across cities |
 | No delivery fee | "Under Rs 300" stays unambiguous: total = food | |
-| Any OpenAI-compatible LLM | Switch Gemini, Groq or OpenRouter with env vars. Cost is computed from real token usage. | Provider quirks (tool-call streaming, schema subsets) are handled in `agent/llm.py` and `genie._stream_completion`. |
+| Any OpenAI-compatible LLM | Switch Gemini, Groq or OpenRouter with env vars. Cost is computed from real token usage. | Provider quirks are handled in `agent/llm.py` and `genie._stream_completion`: tool-call streaming by id or index, schema subsets, and Gemini 3 thought signatures, which must be echoed back with each tool call. |
 
 ## Code map
 
