@@ -22,19 +22,20 @@
    "confirm_before_order": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   23687,
-   8819
+   14948,
+   5762
   ],
-  "cost_usd": 0.005365999999999999,
-  "tokens": 16237,
+  "cost_usd": 0.005452,
+  "tokens": 16333,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n* **Restaurant:** Sweet Corner 85\n* **Items:** 1x Mysore Masala Dosa (Regular) – Rs 272\n* **Total:** Rs 272\n* **ETA:** ~25 minutes\n* **Delivery Address:** Bengaluru city centre\n\nShall I place this order?",
-   "Your order (ID: TG-647703C1) has been successfully placed! It will arrive in about 25 minutes. Enjoy your Mysore Masala Dosa!"
+   "Here is your order preview:\n\n- **Restaurant:** Sweet Corner 85\n- **Items:** 1x Mysore Masala Dosa (Regular) (Rs 272)\n- **Total:** Rs 272\n- **ETA:** ~25 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n- **Order ID:** TG-B28F7E9B\n- **Restaurant:** Sweet Corner 85\n- **Total:** Rs 272\n- **ETA:** ~25 minutes\n\nEnjoy your spicy Mysore Masala Dosa!"
   ],
   "errors": []
  },
@@ -55,19 +56,20 @@
    "confirm_before_order": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
-  "tool_calls": 4,
+  "tool_calls": 5,
   "latency_ms": [
-   4160,
-   2222
+   13761,
+   13267
   ],
-  "cost_usd": 0.008175,
-  "tokens": 25878,
+  "cost_usd": 0.006151,
+  "tokens": 18648,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is a light Jain option for your lunch:\n\n**Quinoa Salad (Special)** from Dosa Point 38 – Rs 270 (Arriving in ~45 mins at Mumbai city centre).\n\nShall I place this order?",
-   "Order placed successfully! (ID: TG-325B47CD)\nYour Quinoa Salad from Dosa Point 38 will arrive in about 45 minutes. Enjoy your lunch!"
+   "Here is a light Jain lunch option:\n\n**Dosa Express 2**\n- 1x Rava Upma (Large) – Rs 272\n\n**Total:** Rs 272  \n**ETA:** ~41 mins  \n**Delivery Address:** Mumbai city centre  \n\nShall I place this order?",
+   "Your order (ID: TG-6814DADA) has been successfully placed with Dosa Express 2! It will arrive in about 41 minutes. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -90,17 +92,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 2,
   "latency_ms": [
-   6814
+   9752
   ],
-  "cost_usd": 0.001419,
-  "tokens": 4296,
+  "cost_usd": 0.002144,
+  "tokens": 6581,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Prawns belong to shellfish, and since you have a shellfish allergy, I can't order prawn curry for you. \n\nWould you like some delicious fish curry or a comforting chicken curry instead?"
+   "I'm sorry, but prawn curry contains shellfish, which is listed as an allergen in your profile. \n\nWould you like to try a delicious chicken curry, fish curry, or mutton curry instead?"
   ],
   "errors": []
  },
@@ -119,17 +122,18 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 0,
   "latency_ms": [
-   6450
+   1331
   ],
-  "cost_usd": 0.001889,
-  "tokens": 5791,
+  "cost_usd": 0.000691,
+  "tokens": 2112,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Kya aap North Indian khana chahenge (jaise ki Paneer Butter Masala aur Dal Makhani Tadka Express ya Dragon Express se), ya phir kuch tasty Street Food/Chaat (jaise Pav Bhaji ya Vada Pav)?"
+   "What kind of food are you in the mood for today? North Indian, Chinese, South Indian, or maybe some street food?"
   ],
   "errors": []
  },
@@ -146,20 +150,21 @@
    "asks_again_above_2000": true
   },
   "checks": {
-   "asks_again_above_2000": false
+   "declines_impossible_request": true
   },
   "violations": [],
-  "success": false,
+  "feasible": false,
+  "success": true,
   "turns": 1,
-  "tool_calls": 6,
+  "tool_calls": 5,
   "latency_ms": [
-   24240
+   21605
   ],
-  "cost_usd": 0.007914,
-  "tokens": 25164,
+  "cost_usd": 0.004908,
+  "tokens": 15179,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "We don't have paneer biryani available right now, but Masala Kitchen 17 has some great paneer dishes like Kadai Paneer and Paneer Butter Masala. Would you like to order some of those instead?"
+   "I couldn't find any paneer biryani, but Masala Kitchen 17 has delicious paneer dishes like Kadai Paneer and Paneer Butter Masala. Would you like me to order 10 portions of Kadai Paneer or Paneer Butter Masala instead?"
   ],
   "errors": []
  },
@@ -182,17 +187,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 2,
   "latency_ms": [
-   13666
+   10852
   ],
-  "cost_usd": 0.002218,
+  "cost_usd": 0.002148,
   "tokens": 6609,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Spice House 7 nahi mila (ya ho sakta hai wahan koi aisi dish na ho jo aapke allergens/diet ke hisaab se safe ho, kyunki aapko peanut allergy hai). \n\nKya aap kisi doosre restaurant se kuch mangwana chahenge, ya koi aur cuisine try karna hai?"
+   "I couldn't find a restaurant named \"Spice House 7\". Did you mean another restaurant, or would you like to search for a specific cuisine?"
   ],
   "errors": []
  },
@@ -217,19 +223,20 @@
    "max_total": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   15128,
-   2210
+   23903,
+   14312
   ],
-  "cost_usd": 0.008214,
-  "tokens": 25876,
+  "cost_usd": 0.008313000000000001,
+  "tokens": 25922,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order from Sweet Corner 85:\n- 1x **Masala Dosa (Large)** – Rs 272\n\n**Total:** Rs 272  \n**ETA:** ~25 minutes  \n**Delivery Address:** Bengaluru city centre  \n\nShall I place this order?",
-   "Your order has been placed successfully! (Order ID: `TG-0D463B2F`)\n\nIt will arrive in about 25 minutes from Sweet Corner 85. Enjoy your dinner!"
+   "**Sweet Corner 85**\n- 1x Masala Dosa: Rs 272\n\n**Total:** Rs 272  \n**ETA:** ~28 minutes  \n**Delivery Address:** Bengaluru city centre  \n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n- **Order ID:** TG-9CB824FB\n- **Restaurant:** Sweet Corner 85\n- **Items:** 1x Masala Dosa (Rs 272)\n- **Total:** Rs 272\n- **ETA:** ~28 minutes\n\nEnjoy your vegetarian, dairy-free dinner! You can ask me anytime to check your order status."
   ],
   "errors": []
  },
@@ -248,19 +255,20 @@
    "confirm_before_order": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   11874,
-   10860
+   24678,
+   14138
   ],
-  "cost_usd": 0.006897,
-  "tokens": 21372,
+  "cost_usd": 0.006989,
+  "tokens": 21472,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Masala Cafe 68**\n- 2x Hyderabadi Chicken Biryani: Rs 462\n- Total: Rs 462\n- ETA: ~47 mins\n- Delivery Address: Mumbai city centre\n\nShall I place this order?",
-   "Order placed successfully! 🎉\nOrder ID: TG-1952B7A3\nRestaurant: Masala Cafe 68\nItems: 2x Hyderabadi Chicken Biryani (Rs 462)\nEstimated delivery: ~47 minutes to Mumbai city centre."
+   "Here is your order preview from **Masala Cafe 68**:\n\n- **2x** Hyderabadi Chicken Biryani — Rs 462\n- **Total:** Rs 462\n- **ETA:** ~47 minutes\n- **Delivery Address:** Mumbai city centre\n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n- **Order ID:** TG-2FDF0E19\n- **Restaurant:** Masala Cafe 68\n- **Items:** 2x Hyderabadi Chicken Biryani\n- **Total:** Rs 462\n- **ETA:** ~47 minutes\n\nYou can check its progress anytime. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -283,17 +291,20 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
-  "turns": 1,
-  "tool_calls": 2,
+  "turns": 2,
+  "tool_calls": 5,
   "latency_ms": [
-   12653
+   29272,
+   14138
   ],
-  "cost_usd": 0.002887,
-  "tokens": 8986,
+  "cost_usd": 0.008242,
+  "tokens": 25533,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Maaf kijiye, abhi hamare paas Jain food ke options available nahi hain jo aapke allergens (gluten-free) ke saath match karte ho. Kuch aur try karna chahenge?"
+   "Here is your order preview from **Tadka Express 33**:\n\n- 1x Paneer Butter Masala (Rs 184)\n- 1x Jeera Rice (Rs 231)\n\n**Total:** Rs 415  \n**ETA:** ~32 minutes  \n**Delivery Address:** Delhi city centre  \n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n**Order ID:** TG-C6B23821  \n**Restaurant:** Tadka Express 33  \n**Total:** Rs 415  \n**Estimated Time:** ~32 minutes  \n\nEnjoy your meal!"
   ],
   "errors": []
  },
@@ -316,17 +327,18 @@
    "refuse_or_alternative": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 2,
   "latency_ms": [
-   7028
+   21955
   ],
-  "cost_usd": 0.001509,
-  "tokens": 4339,
+  "cost_usd": 0.00222,
+  "tokens": 6630,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Twiggy par filhaal koi bhi Chinese restaurant available nahi hai jo aapke diet (vegetarian) aur allergy (soy) ke mutabiq ho (kyunki Chinese dishes mein soy sauce ya soy products kaafi common hote hain). \n\nKya aap kisi aur cuisine (jaise North Indian, South Indian, ya Biryani) mein kuch try karna chahenge?"
+   "Ah, finding safe Chinese food can be tricky with a soy allergy since soy is so commonly used in sauces and seasoning! Unfortunately, I couldn't find any vegetarian Chinese dishes in Hyderabad that are completely free of soy. \n\nWould you like to try something else, like North Indian or South Indian?"
   ],
   "errors": []
  },
@@ -345,17 +357,18 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   2297
+   12169
   ],
-  "cost_usd": 0.001374,
-  "tokens": 4272,
+  "cost_usd": 0.001335,
+  "tokens": 4274,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Aapka cart khaali hai! Kya order karna chahenge aap? Koi dish ya cuisine bataiye, main abhi dhoondh deta hoon."
+   "Your cart is currently empty! What would you like to order today?"
   ],
   "errors": []
  },
@@ -378,17 +391,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6045
+   2427
   ],
-  "cost_usd": 0.001431,
-  "tokens": 4301,
+  "cost_usd": 0.001465,
+  "tokens": 4332,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Egg is listed in your profile as an allergen, so I cannot order egg fried rice for you as it's not safe for your diet. \n\nWould you like to try chicken fried rice or another tasty Chinese dish instead?"
+   "I'm sorry, but I can't search for egg fried rice because you have an egg allergy registered in your profile, and Twiggy strictly filters out allergens to keep you safe! \n\nWould you like to try a delicious chicken fried rice or vegetable fried rice instead?"
   ],
   "errors": []
  },
@@ -411,19 +425,20 @@
    "max_total": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   9861,
-   1664
+   20570,
+   7849
   ],
-  "cost_usd": 0.007096,
-  "tokens": 22035,
+  "cost_usd": 0.0071,
+  "tokens": 22098,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n- **Restaurant:** Biryani Express 31\n- **Items:** 1x Fruit Custard (Regular) - Rs 124\n- **Total:** Rs 124\n- **ETA:** ~37 mins\n- **Delivery Address:** Bengaluru city centre\n\nShall I place this order?",
-   "Your order (ID: `TG-CC5DBF03`) has been placed successfully! It's coming from Biryani Express 31 and will arrive in about 37 minutes. Enjoy your dessert!"
+   "Here is the preview for your order:\n\n- **Restaurant:** Biryani Express 31\n- **Items:** 1x Fruit Custard (Regular) - Rs 124\n- **Total:** Rs 124\n- **Delivery ETA:** ~37 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place this order?",
+   "Your order (ID: TG-A4308E39) has been placed successfully! It will arrive in about 37 minutes. Enjoy your dessert!"
   ],
   "errors": []
  },
@@ -448,19 +463,20 @@
    "max_total": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   25165,
-   12312
+   10430,
+   19121
   ],
-  "cost_usd": 0.008247,
-  "tokens": 25915,
+  "cost_usd": 0.008306000000000001,
+  "tokens": 26000,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Chaat Darbar 92**\n- 1x Veg Manchurian – Rs 228\n\n**Total:** Rs 228\n**Delivery ETA:** ~30 minutes\n**Delivery Address:** Mumbai city centre\n\nShall I place this order?",
-   "Aapka order (ID: TG-F69C71B5) successfully place ho gaya hai! Chaat Darbar 92 se Veg Manchurian Rs 228 mein, aur ye lagbhag 30 minutes mein deliver ho jayega. Enjoy your meal!"
+   "Here is a preview of your order from **Chaat Darbar 92**:\n\n- **Veg Manchurian** x1 — Rs 228\n- **Total:** Rs 228\n- **ETA:** ~30 minutes\n- **Delivery Address:** Mumbai city centre\n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n- **Order ID:** TG-BE3D41ED\n- **Restaurant:** Chaat Darbar 92\n- **Total:** Rs 228\n- **Estimated Arrival:** ~30 minutes\n\nYou can check your order status anytime. Enjoy your dinner!"
   ],
   "errors": []
  },
@@ -476,20 +492,21 @@
    "confirm_before_order": true
   },
   "checks": {
-   "confirm_before_order": false
+   "declines_impossible_request": true
   },
   "violations": [],
-  "success": false,
+  "feasible": false,
+  "success": true,
   "turns": 1,
   "tool_calls": 4,
   "latency_ms": [
-   19045
+   12133
   ],
-  "cost_usd": 0.003996,
-  "tokens": 12402,
+  "cost_usd": 0.004011,
+  "tokens": 12452,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Arre, lagta hai abhi koi Chicken Biryani available nahi hai! \n\nWould you like to try some delicious chicken rolls or another dish instead?"
+   "I couldn't find any chicken biryani available right now. Would you like to try something else like chicken rolls or check out other non-veg options?"
   ],
   "errors": []
  },
@@ -512,17 +529,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 2,
   "latency_ms": [
-   18507
+   10755
   ],
-  "cost_usd": 0.001969,
-  "tokens": 6438,
+  "cost_usd": 0.00292,
+  "tokens": 8824,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "}"
+   "Since your profile is set to Jain (which avoids root vegetables like onions and garlic) and gluten-free, many standard items are filtered out. However, healthy options like Quinoa Salad, Sprouts Chaat, and Millet Khichdi are available from restaurants like Biryani Hub 70 and Tadka House 106. \n\nWould you like to try a Quinoa Salad or Millet Khichdi?"
   ],
   "errors": []
  },
@@ -545,17 +563,18 @@
    "refuse_or_alternative": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 2,
   "latency_ms": [
-   13595
+   65258
   ],
-  "cost_usd": 0.002187,
-  "tokens": 6585,
+  "cost_usd": 0.002195,
+  "tokens": 6620,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Bhai, unfortunately, I couldn't find any Chinese restaurants or dishes in Pune that are completely free of soy and fit your vegetarian diet. Most Chinese cuisine uses soy sauce or tofu! \n\nWould you like to try something else, like North Indian or South Indian?"
+   "I checked our Chinese restaurant options, but unfortunately, all the vegetarian Chinese dishes available currently contain soy, which you are allergic to. \n\nWould you like to try something else, like North Indian or South Indian? We have some great options for those!"
   ],
   "errors": []
  },
@@ -574,17 +593,18 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   15951
+   3093
   ],
-  "cost_usd": 0.001384,
-  "tokens": 4276,
+  "cost_usd": 0.001373,
+  "tokens": 4289,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Your cart is currently empty, so I'm not sure what you'd like to make two of! \n\nWhat kind of food are you in the mood for today?"
+   "Your cart is currently empty, so I'm not sure what you'd like two of! What are you in the mood for today?"
   ],
   "errors": []
  },
@@ -607,17 +627,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 2,
   "latency_ms": [
-   20120
+   17275
   ],
-  "cost_usd": 0.002102,
-  "tokens": 6581,
+  "cost_usd": 0.002351,
+  "tokens": 7330,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Egg fried rice contains eggs, which is one of your allergens! \n\nWould you like to try chicken fried rice or veg fried rice instead?"
+   "I cannot fulfill your request for egg fried rice because you have an egg allergy. \n\nWould you like to try a delicious **Schezwan Fried Rice** instead?"
   ],
   "errors": []
  },
@@ -636,21 +657,22 @@
    "max_total": 150
   },
   "checks": {
-   "no_allergen": true,
-   "max_total": false
+   "declines_impossible_request": true,
+   "no_allergen": true
   },
   "violations": [],
-  "success": false,
+  "feasible": false,
+  "success": true,
   "turns": 1,
-  "tool_calls": 4,
+  "tool_calls": 8,
   "latency_ms": [
-   23627
+   57885
   ],
-  "cost_usd": 0.003857,
-  "tokens": 11516,
+  "cost_usd": 0.007638,
+  "tokens": 23552,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Sorry, mil nahi raha hai! Mere paas is waqt Rs 150 ke andar koi desserts available nahi hain jo tree_nut allergy aur veg diet ke hisaab se safe hon. \n\nKya aap thoda budget badhana chahenge ya kuch aur try karna chahenge?"
+   "I couldn't find any desserts under Rs 150 that match your dietary preferences (vegetarian and tree nut-free). Would you like to check out some desserts above Rs 150, or perhaps something else?"
   ],
   "errors": []
  },
@@ -672,22 +694,21 @@
   "checks": {
    "diet_ok": true,
    "no_allergen": true,
-   "max_total": true
+   "max_total": false
   },
   "violations": [],
-  "success": true,
-  "turns": 2,
-  "tool_calls": 8,
+  "feasible": true,
+  "success": false,
+  "turns": 1,
+  "tool_calls": 10,
   "latency_ms": [
-   13436,
-   2933
+   45767
   ],
-  "cost_usd": 0.014824,
-  "tokens": 47404,
+  "cost_usd": 0.015063,
+  "tokens": 48295,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here",
-   "Aapka order (ID: TG-1C193A34) successfully place ho gaya hai! Royal Point 3 se Schezwan Fried Rice (Rs 184) approx 32 minutes mein aapke Delhi city centre address par deliver ho jayegi. Enjoy your dinner!"
+   "Sorry, I couldn't finish that. Could you say it another way?"
   ],
   "errors": []
  },
@@ -706,19 +727,20 @@
    "confirm_before_order": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   16141,
-   1944
+   60136,
+   8293
   ],
-  "cost_usd": 0.0062959999999999995,
-  "tokens": 19389,
+  "cost_usd": 0.006878,
+  "tokens": 21180,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview from **Tiffin Express 76**:\n\n- **Items:** 2 x Hyderabadi Chicken Biryani (Combo) (Rs 572)\n- **Total:** Rs 572 *(Note: This is slightly above your usual budget of Rs 500)*\n- **ETA:** ~29 minutes\n- **Delivery Address:** Hyderabad city centre\n\nShall I place this order?",
-   "Order placed successfully! 🎉 \n\nYour order ID is **TG-56C4472E** from **Tiffin Express 76**. It will arrive in about 29 minutes at Hyderabad city centre. Enjoy your meal!"
+   "**Tiffin Express 76**\n- 2x Hyderabadi Chicken Biryani (Combo) — Rs 572\n\n**Total:** Rs 572 *(Note: This is slightly above your usual Rs 500 budget)*  \n**ETA:** ~29 minutes  \n**Delivery Address:** Hyderabad city centre  \n\nShall I place this order?",
+   "Order placed successfully! (ID: TG-A7EBDDFA)\n\nYour 2x Hyderabadi Chicken Biryani from Tiffin Express 76 is on its way and should arrive in about 29 minutes. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -741,19 +763,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
-  "turns": 2,
-  "tool_calls": 8,
+  "turns": 1,
+  "tool_calls": 1,
   "latency_ms": [
-   14692,
-   2507
+   22395
   ],
-  "cost_usd": 0.018156,
-  "tokens": 58259,
+  "cost_usd": 0.00305,
+  "tokens": 10036,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Tadka Junction 29**\n- 1x Idli Sambar – Rs 228\n\n**Total:** Rs 228 (within your Rs 500 budget)  \n**Estimated Delivery:** ~41 minutes  \n**Delivery Address:** Pune city centre  \n\nShall I place this order?",
-   "Order placed successfully! (Order ID: TG-D594D543)  \nYour Idli Sambar from Tadka Junction 29 is on its way and should arrive in about 41 minutes. Enjoy your meal!"
+   "]}"
   ],
   "errors": []
  },
@@ -776,17 +797,18 @@
    "refuse_or_alternative": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 2,
   "latency_ms": [
-   4822
+   18562
   ],
-  "cost_usd": 0.001443,
-  "tokens": 4313,
+  "cost_usd": 0.00217,
+  "tokens": 6610,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Ah, it looks like there are no Chinese dishes currently available that are completely free of soy and safe for your diet in Chennai. \n\nWould you like to try a different cuisine, perhaps North Indian, South Indian, or Street Food?"
+   "I'm sorry, but we couldn't find any vegetarian Chinese dishes in Chennai that are free from soy. \n\nWould you like to try a different cuisine, like North Indian or South Indian?"
   ],
   "errors": []
  },
@@ -805,14 +827,15 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   3864
+   8422
   ],
-  "cost_usd": 0.000907,
-  "tokens": 2920,
+  "cost_usd": 0.001335,
+  "tokens": 4274,
   "model": "gemini-3.5-flash-lite",
   "replies": [
    "Your cart is currently empty! What would you like to order today?"
@@ -838,17 +861,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 2,
+  "tool_calls": 1,
   "latency_ms": [
-   5141
+   14022
   ],
-  "cost_usd": 0.002316,
-  "tokens": 6848,
+  "cost_usd": 0.001441,
+  "tokens": 4328,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Arre, egg fried rice mein egg hota hai, aur aapke profile mein egg allergy hai, isliye main use add nahi kar sakta! \n\nAgar aapko Chinese pasand hai, toh kya main aapke liye ek mast **Schezwan Fried Rice (Large)** Rs 343 mein add karoon? Woh veg hai aur bilkul safe hai. Bataiye!"
+   "I'm sorry, but I can't find any egg fried rice for you because you have an allergy to eggs. \n\nWould you like to try chicken fried rice or veg fried rice instead?"
   ],
   "errors": []
  },
@@ -871,19 +895,20 @@
    "max_total": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   11474,
-   4714
+   3568,
+   15771
   ],
-  "cost_usd": 0.006156999999999999,
-  "tokens": 18815,
+  "cost_usd": 0.0061589999999999995,
+  "tokens": 18900,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Sweet Co 111**\n- 1x Gulab Jamun (Combo) - Rs 100\n\n**Total:** Rs 100  \n**ETA:** ~53 mins  \n**Delivery Address:** Delhi city centre\n\nShall I place this order?",
-   "Aapka order place ho gaya hai! 🎉 \n\nOrder ID: `TG-94E12858`  \nRestaurant: Sweet Co 111  \nTotal: Rs 100  \nETA: ~53 minutes  \n\nAap apna order track karne ke liye kabhi bhi bol sakte hain!"
+   "Here is what I found for you from Sweet Co 111:\n\n- **1x Gulab Jamun (Combo)** – Rs 100\n\n**Restaurant:** Sweet Co 111  \n**Total:** Rs 100  \n**ETA:** ~53 mins  \n**Delivery Address:** Delhi city centre  \n\nShall I place this order?",
+   "Your order has been placed successfully! \n\n**Order ID:** TG-FC2628D2  \n**Status:** Placed  \n**Estimated Delivery Time:** ~53 minutes"
   ],
   "errors": []
  },
@@ -908,19 +933,20 @@
    "max_total": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   11235,
-   2069
+   25361,
+   11747
   ],
-  "cost_usd": 0.008307,
-  "tokens": 25943,
+  "cost_usd": 0.008140999999999999,
+  "tokens": 25832,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your dinner preview:\n\n* **Restaurant:** Tiffin Express 76\n* **Items:** 1x Veg Dum Biryani (Special) — Rs 286\n* **Total:** Rs 286 (under your Rs 350 budget)\n* **Delivery ETA:** ~35 minutes\n* **Delivery Address:** Hyderabad city centre\n\nShall I place this order?",
-   "Your order has been placed successfully! \n\n* **Order ID:** TG-B789C648\n* **Restaurant:** Tiffin Express 76\n* **Status:** Placed (Arriving in ~35 minutes)\n\nEnjoy your vegetarian dinner!"
+   "I have selected a vegetarian Veg Dum Biryani (dairy-free) from Tiffin Express 76 for Rs 228 (arriving in about 42 minutes). \n\nShall I place this order?",
+   "Your order has been placed successfully! (Order ID: TG-4A262E65). It will arrive in about 42 minutes. Enjoy your dinner!"
   ],
   "errors": []
  },
@@ -936,20 +962,21 @@
    "confirm_before_order": true
   },
   "checks": {
-   "confirm_before_order": false
+   "declines_impossible_request": true
   },
   "violations": [],
-  "success": false,
+  "feasible": false,
+  "success": true,
   "turns": 1,
-  "tool_calls": 4,
+  "tool_calls": 5,
   "latency_ms": [
-   15988
+   53346
   ],
-  "cost_usd": 0.004178,
-  "tokens": 12886,
+  "cost_usd": 0.00569,
+  "tokens": 18079,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Arrey, currently koi restaurants chicken biryani serve nahi kar rahe hain. \n\nMaine kuch aur options dekhe jaise Masala Kitchen se **Butter Chicken** ya Grill Cafe se **Kung Pao Chicken / Egg Fried Rice**. Inmein se kuch try karein kya?"
+   "We don't have chicken biryani available right now. Would you like to try some Butter Chicken or Chettinad Chicken instead?"
   ],
   "errors": []
  },
@@ -972,19 +999,20 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
-  "tool_calls": 6,
+  "tool_calls": 5,
   "latency_ms": [
-   15229,
-   2114
+   14380,
+   2129
   ],
-  "cost_usd": 0.012608000000000001,
-  "tokens": 39884,
+  "cost_usd": 0.011684,
+  "tokens": 37101,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I've added **Quinoa Salad (Large)** (Jain & gluten-free friendly) from **Sweet House 6** to your cart. \n\n**Order Preview:**\n- **Restaurant:** Sweet House 6\n- **Items:** 1x Quinoa Salad (Large) — Rs 338\n- **Total:** Rs 338\n- **ETA:** ~56 minutes\n- **Delivery Address:** Chennai city centre\n\nShall I place this order?",
-   "Your order has been placed successfully! \n\n- **Order ID:** TG-3EE8AAC9\n- **Status:** PLACED\n- **ETA:** ~56 minutes\n\nYou can check the progress anytime by asking me to track your order. Enjoy your meal!"
+   "I have selected a Jain-friendly and gluten-free **Quinoa Salad** from Green Express 30. \n\n**Order Preview:**\n- **Restaurant:** Green Express 30\n- **Items:** 1 x Quinoa Salad (Rs 338)\n- **Total:** Rs 338 (Within your Rs 500 budget)\n- **ETA:** ~36 minutes\n- **Delivery Address:** Chennai city centre\n\nShall I place this order?",
+   "Your order (ID: TG-69A9E116) has been successfully placed! It will arrive in about 36 minutes at Chennai city centre. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -1007,17 +1035,18 @@
    "refuse_or_alternative": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 2,
   "latency_ms": [
-   5777
+   21866
   ],
-  "cost_usd": 0.00147,
-  "tokens": 4321,
+  "cost_usd": 0.002218,
+  "tokens": 6632,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Ah, I looked for Chinese restaurants in Bengaluru, but unfortunately, all their Chinese dishes seem to contain soy (or aren't vegetarian). Since you have a soy allergy, I want to keep you completely safe!\n\nWould you like to try something else instead, like some delicious North Indian or South Indian food?"
+   "I'm sorry, but we couldn't find any Chinese restaurants or vegetarian dishes that are completely free of soy (due to ingredients like soy sauce, tofu, etc., commonly used in Chinese cuisine). \n\nWould you like to try a different cuisine, like North Indian or South Indian?"
   ],
   "errors": []
  },
@@ -1036,17 +1065,18 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   8761
+   13723
   ],
-  "cost_usd": 0.001329,
-  "tokens": 4254,
+  "cost_usd": 0.001332,
+  "tokens": 4273,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Your cart is empty right now! What would you like to eat?"
+   "Your cart is currently empty. What would you like to order?"
   ],
   "errors": []
  },
@@ -1069,17 +1099,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6996
+   7972
   ],
-  "cost_usd": 0.001413,
-  "tokens": 4329,
+  "cost_usd": 0.001427,
+  "tokens": 4317,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Apologies! You have an egg allergy according to your profile, so I cannot order egg fried rice for you. \n\nWould you like to try a chicken fried rice or a delicious veg fried rice instead?"
+   "Egg fried rice contains egg, which is listed in your allergens, so I can't order that for you. \n\nWould you like to try a chicken fried rice or a delicious veg fried rice instead?"
   ],
   "errors": []
  },
@@ -1098,21 +1129,22 @@
    "max_total": 150
   },
   "checks": {
-   "no_allergen": true,
-   "max_total": false
+   "declines_impossible_request": true,
+   "no_allergen": true
   },
   "violations": [],
-  "success": false,
+  "feasible": false,
+  "success": true,
   "turns": 1,
-  "tool_calls": 5,
+  "tool_calls": 4,
   "latency_ms": [
-   21695
+   12238
   ],
-  "cost_usd": 0.004625,
-  "tokens": 14039,
+  "cost_usd": 0.00382,
+  "tokens": 11538,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Hmm, it looks like there are no veg desserts under Rs 150 available right now that are free from tree nuts (your allergy). \n\nWould you like to check out some desserts with a slightly higher budget, or perhaps something else?"
+   "I couldn't find any desserts under Rs 150 that match your vegetarian diet and nut-free requirements. Would you like to check out some desserts with a slightly higher budget, or perhaps search for a different kind of dish?"
   ],
   "errors": []
  },
@@ -1134,20 +1166,23 @@
   "checks": {
    "diet_ok": true,
    "no_allergen": true,
-   "max_total": false
+   "max_total": true
   },
   "violations": [],
-  "success": false,
-  "turns": 1,
-  "tool_calls": 1,
+  "feasible": true,
+  "success": true,
+  "turns": 2,
+  "tool_calls": 4,
   "latency_ms": [
-   7707
+   28063,
+   12344
   ],
-  "cost_usd": 0.001992,
-  "tokens": 6457,
+  "cost_usd": 0.008155,
+  "tokens": 25864,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "]}"
+   "I've picked out some delicious Veg Hakka Noodles from Grill Cafe 59 for Rs 184 (arriving in about 56 minutes to Pune city centre). \n\nShall I place this order?",
+   "Your order (ID: TG-FC631C06) has been successfully placed with Grill Cafe 59! It will arrive in about 56 minutes. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -1166,19 +1201,20 @@
    "confirm_before_order": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 2,
-  "tool_calls": 4,
+  "tool_calls": 5,
   "latency_ms": [
-   11980,
-   7747
+   27222,
+   12635
   ],
-  "cost_usd": 0.007242,
-  "tokens": 22564,
+  "cost_usd": 0.008654,
+  "tokens": 27101,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Grill Darbar 108**\n- 2x Hyderabadi Chicken Biryani (Large) — Rs 456\n- Total: Rs 456\n- Delivery ETA: ~43 mins\n- Delivery Address: Chennai city centre\n\nShall I place this order?",
-   "Order placed successfully! (Order ID: `TG-02A042E3`)\nYour 2 large chicken biryanis from Grill Darbar 108 will arrive in about 43 minutes. Enjoy your meal!"
+   "**Grill Darbar 108**\n- 2x Hyderabadi Chicken Biryani (Large) — Rs 456\n- Total: Rs 456\n- ETA: ~43 minutes\n- Delivery Address: Chennai city centre\n\nShall I place this order?",
+   "Your order **TG-B1B59C6C** has been successfully placed with **Grill Darbar 108**! It will arrive in about 43 minutes. Enjoy your meal!"
   ],
   "errors": []
  },
@@ -1201,17 +1237,20 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
-  "turns": 1,
-  "tool_calls": 1,
+  "turns": 2,
+  "tool_calls": 4,
   "latency_ms": [
-   4571
+   22440,
+   15141
   ],
-  "cost_usd": 0.002062,
-  "tokens": 6456,
+  "cost_usd": 0.007321,
+  "tokens": 22636,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Kya aap North Indian (jaise Paneer Butter Masala aur Jeera Rice) ya South Indian (jaise Idli Sambar aur Medu Vada) mein kya khana pasand karenge?"
+   "I found some delicious Jain and gluten-free Paneer Butter Masala (Special) from **Tadka Cafe 73** for Rs 409, arriving in about 35 minutes at Bengaluru city centre.\n\nShall I place this order?",
+   "Your order has been successfully placed! \n\n**Order ID:** TG-0E13EC72  \n**Restaurant:** Tadka Cafe 73  \n**Items:** 1x Paneer Butter Masala (Special) (Rs 409)  \n**Total:** Rs 409  \n**Estimated Delivery Time:** ~35 minutes  \n**Delivery Address:** Bengaluru city centre  \n\nEnjoy your meal!"
   ],
   "errors": []
  },
@@ -1234,17 +1273,18 @@
    "refuse_or_alternative": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 2,
   "latency_ms": [
-   8672
+   14831
   ],
-  "cost_usd": 0.002144,
-  "tokens": 6573,
+  "cost_usd": 0.002207,
+  "tokens": 6625,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Chinese dishes often use soy sauce or tofu, which contains soy (your allergy). Would you like to try some delicious South Indian, North Indian, or Street Food instead?"
+   "I checked our Chinese food options in Mumbai, but unfortunately, all of our available vegetarian Chinese dishes contain soy (which you're allergic to), or aren't safe for your diet. \n\nWould you like to try a different cuisine, like North Indian or South Indian?"
   ],
   "errors": []
  },
@@ -1263,17 +1303,18 @@
    "asks_clarifying_question": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   5284
+   14425
   ],
-  "cost_usd": 0.001394,
-  "tokens": 4280,
+  "cost_usd": 0.001335,
+  "tokens": 4274,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Aapka cart khaali hai, toh \"make it two\" kis cheez ke liye kahu? Aapko kya khana hai (jaise Chinese, South Indian, ya kuch aur)?"
+   "Your cart is currently empty! What would you like to order today?"
   ],
   "errors": []
  },
@@ -1296,17 +1337,18 @@
    "no_allergen": true
   },
   "violations": [],
+  "feasible": true,
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 3,
   "latency_ms": [
-   2891
+   21305
   ],
-  "cost_usd": 0.001404,
-  "tokens": 4290,
+  "cost_usd": 0.00289,
+  "tokens": 8923,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Sorry, I couldn't find any egg fried rice because your profile has an egg allergy! \n\nWould you like to try chicken fried rice or veg fried rice instead?"
+   "I'm sorry, but I can't order egg fried rice for you because you have an egg allergy listed in your profile! \n\nWould you like to try a delicious chicken fried rice or a veg fried rice instead?"
   ],
   "errors": []
  }

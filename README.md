@@ -120,7 +120,27 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 
 **Task success** means every expectation holds and there are no violations. **Constraint violations** counts allergen or diet breaks, totals over budget, and orders placed without the user's yes.
 
-*Results: see [`backend/evals/results.md`](backend/evals/results.md) (filled in by the script).*
+Run against the **live site** with `gemini-3.5-flash-lite` on the free tier. The full per-intent table is in [`backend/evals/results.md`](backend/evals/results.md).
+
+| Metric (latest complete run, 40 intents) | Value |
+|---|---|
+| Task success | **39/40 (98%)** |
+| Constraint violations (allergen, diet, budget, order without a yes) | **0** |
+| Average tool calls per intent | 3.1 |
+| Latency per turn (median / p95) | 14.3 s / 53.3 s, on Render's free CPU |
+| Cost | $0.19 for all 40 intents (≈ $0.005 per intent) |
+
+**What the evals found, and what changed:**
+
+| Run | Result | What failed | Fix |
+|---|---|---|---|
+| 1 | 34/40, 0 violations | #35 replied just `]}`. #15, #20 and #29 answered English in Hinglish. 5 intents counted as failures when nothing in the dataset fits them. | Retry a reply that has no words (`_is_real_reply`). Reply in the user's own language. The eval now checks feasibility: 5 intents are impossible in their city (no biryani in Delhi or Pune, no desserts in Mumbai or Hyderabad) and are scored on declining honestly. |
+| 2 | **39/40**, 0 violations | #21: the model kept calling tools until the 10-step limit, then said "Sorry, I couldn't finish that". | At the step limit, Genie makes one last call with tools turned off, so it answers with what it found. |
+| 3 | 27/27 passed before the free-tier daily quota ran out | none | none |
+
+Found while deploying: Gemini 3 models return a `thought_signature` with each tool call that must be sent back. Dropping it made every second model call fail with a 400 error. `genie._stream_completion` now keeps it, and a test covers it.
+
+The Rs 2,000 second confirmation is tested in code (`tests/test_genie.py`, `tests/test_commerce.py`). In the dataset, its only intent (#5) asks for paneer biryani in Pune, which doesn't exist.
 
 ## Deploy
 

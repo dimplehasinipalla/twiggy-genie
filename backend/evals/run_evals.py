@@ -103,6 +103,11 @@ class Runner:
         return self.http.get(path, headers={"Authorization": f"Bearer {token}"}).json()
 
 
+def _error_text(error) -> str:
+    """Chat errors arrive as {"type": "error", "message": ...}; keep just the message."""
+    return error.get("message", str(error)) if isinstance(error, dict) else str(error)
+
+
 def done_event(turn: dict) -> dict:
     return next((e for e in turn["events"] if e["type"] == "done"), {})
 
@@ -203,7 +208,7 @@ def run_intent(runner: Runner, intent: dict) -> dict:
         ),
         "model": next((d["usage"]["model"] for d in dones if d.get("usage")), "?"),
         "replies": [t.get("reply") for t in turns],
-        "errors": [t["error"] for t in turns if t.get("error")],
+        "errors": [_error_text(t["error"]) for t in turns if t.get("error")],
     }
 
 
