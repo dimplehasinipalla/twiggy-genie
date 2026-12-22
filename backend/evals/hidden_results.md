@@ -1,6 +1,6 @@
 # Hidden-test scenarios (official MCP client)
 
-Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 18:09 · **16 passed**, 1 skipped, 0 failed
+Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 22:43 · **17 passed**, 1 skipped, 0 failed
 
 | # | Scenario | Expected | Result | Notes |
 |---|---|---|---|---|
@@ -21,3 +21,4 @@ Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 18:09 · **16 pas
 | 15 | Different users accessing their own carts | Keep them isolated | ✅ |  |
 | 16 | Quantity change over a limit set in the message | Keep the cart, no preview, explain | ✅ |  |
 | 17 | Nothing under the asked price | Distinct options; the question fits how many | ✅ |  |
+| 18 | A saved limit holds for every client and only the user changes it | Refuse; cart unchanged | ✅ |  |

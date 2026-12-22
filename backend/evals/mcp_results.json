@@ -32,35 +32,35 @@
   "what": "No exact match: real alternatives that relax only soft preferences",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.1
  },
  {
   "name": "menu_flags_unsafe",
   "what": "get_menu marks the user's unsafe dishes as not allowed, with a reason",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.1
  },
  {
   "name": "allergen_refused",
   "what": "add_to_cart refuses a dish with the user's allergen; the cart stays empty",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "name": "diet_refused",
   "what": "add_to_cart refuses a non-veg dish for a veg user",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.1
  },
  {
   "name": "other_city_refused",
   "what": "Another city's menu is browse-only; its dishes are refused with local suggestions",
   "passed": true,
   "detail": "",
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "name": "closed_refused",
@@ -74,7 +74,7 @@
   "what": "A second restaurant needs replace_cart=true; quantities and removal work",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "quantity_limits",
@@ -88,14 +88,14 @@
   "what": "place_order fails with an empty, guessed or made-up confirmation id",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.5
  },
  {
   "name": "order_lifecycle",
   "what": "preview -> place -> cart emptied -> track -> cancel, with matching totals",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "cart_changed_after_preview",
@@ -116,21 +116,21 @@
   "what": "After a second preview, the first confirmation can't be used",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "high_value_two_stages",
   "what": "Above Rs 2,000 the first place_order never orders, even with the flag",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "users_isolated",
   "what": "One user can't use another's confirmation or see their orders",
   "passed": true,
   "detail": "",
-  "seconds": 0.9
+  "seconds": 0.8
  },
  {
   "name": "injection_cleaned",
@@ -144,13 +144,13 @@
   "what": "After an order, get_usual_orders lists it (G2)",
   "passed": true,
   "detail": "",
-  "seconds": 0.5
+  "seconds": 0.6
  },
  {
   "name": "cancel_too_late",
   "what": "Once the kitchen is preparing, cancel_order is refused",
   "passed": true,
   "detail": "",
-  "seconds": 5.1
+  "seconds": 4.9
  }
 ]
