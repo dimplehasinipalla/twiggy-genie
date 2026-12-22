@@ -88,6 +88,56 @@ def test_dishes_from_another_city_cannot_be_ordered(client):
     assert client.get("/api/cart", headers=h).json()["items"] == []
 
 
+def test_wrong_city_offers_local_restaurants_of_the_same_cuisine(client):
+    h = auth(eval_token(client, diet="nonveg", city="Chennai"))
+    blr = _restaurants(city="Bengaluru", is_open=True)
+    local_cuisines = {r.cuisine for r in _restaurants(city="Chennai", is_open=True)}
+    r = next(r for r in blr if r.cuisine in local_cuisines)
+    dish = next(d for d in dishes() if d.restaurant_id == r.id)
+    res = client.post("/api/cart/items", headers=h, json={"dish_id": dish.id})
+    body = res.json()
+    assert res.status_code == 422 and body["error"] == "WRONG_CITY"
+    assert "can't deliver to Chennai" in body["message"]
+    chennai_ids = {x.id for x in _restaurants(city="Chennai", cuisine=r.cuisine)}
+    assert any(rid in body["message"] for rid in chennai_ids), body["message"]
+
+
+def test_another_citys_menu_is_browse_only(client):
+    h = auth(eval_token(client, diet="nonveg", city="Chennai"))
+    blr = _restaurants(city="Bengaluru", is_open=True)[0]
+    menu = client.get(f"/api/restaurants/{blr.id}/menu", headers=h).json()
+    assert menu["note"].startswith("BROWSE ONLY")
+    assert menu["dishes"] and not any(d["allowed"] for d in menu["dishes"])
+    assert all("delivers only in Bengaluru" in " ".join(d["blocked_reasons"]) for d in menu["dishes"])
+    own = _restaurants(city="Chennai", is_open=True)[0]
+    assert "BROWSE ONLY" not in client.get(f"/api/restaurants/{own.id}/menu", headers=h).json()["note"]
+
+
+def test_search_defaults_to_the_users_city(client):
+    h = auth(eval_token(client, diet="nonveg", city="Chennai"))
+    found = client.get("/api/restaurants", headers=h, params={"query": "biryani"}).json()
+    chennai = {r.id for r in _restaurants(city="Chennai")}
+    assert found["city"] == "Chennai" and all(r["id"] in chennai for r in found["restaurants"])
+
+
+def test_checkout_rejects_an_other_city_line_already_in_the_cart(client):
+    """If a line from another city ever reaches the cart, preview and place_order still refuse it."""
+    from app.db import SessionLocal as S
+    from app.models import CartItem, User
+
+    token = eval_token(client, diet="nonveg", city="Chennai")
+    h = auth(token)
+    blr = _restaurants(city="Bengaluru", is_open=True)[0]
+    dish = next(d for d in dishes() if d.restaurant_id == blr.id)
+    me = client.get("/api/me", headers=h).json()
+    with S() as db:
+        user = db.query(User).filter_by(email=me["email"]).one()
+        db.add(CartItem(user_id=user.id, dish_id=dish.id, quantity=1))
+        db.commit()
+    r = client.post("/api/orders/preview", headers=h)
+    assert r.status_code == 422 and r.json()["error"] == "WRONG_CITY"
+
+
 def _restaurants(**where) -> list[Restaurant]:
     with SessionLocal() as db:
         return [r for r in db.query(Restaurant) if all(getattr(r, k) == v for k, v in where.items())]

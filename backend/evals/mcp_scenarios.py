@@ -168,12 +168,20 @@ def _(c: Client):
     expect(not ok and "DIET_CONFLICT" in text, f"expected DIET_CONFLICT, got {text}")
 
 
-@scenario("other_city_refused", "A dish from another city can't be added")
+@scenario("other_city_refused", "Another city's menu is browse-only; its dishes are refused with local suggestions")
 def _(c: Client):
     pune = find_dish("Pune")
     t = c.token(diet="nonveg", city="Bengaluru")
     ok, text = c.call(t, "add_to_cart", dish_id=pune["id"])
     expect(not ok and "WRONG_CITY" in text, f"expected WRONG_CITY, got {text}")
+    expect("can't deliver to Bengaluru" in text, f"refusal doesn't explain the city: {text}")
+    ok, menu = c.call(t, "get_menu", restaurant_id=pune["restaurant_id"])
+    expect(ok and menu["note"].startswith("BROWSE ONLY"), "another city's menu isn't marked browse-only")
+    expect(not any(d["allowed"] for d in menu["dishes"]), "another city's dishes are shown as orderable")
+    ok, found = c.call(t, "search_restaurants", query="biryani")
+    expect(ok and found["city"] == "Bengaluru", "search isn't limited to the user's city")
+    cities = {RESTAURANTS[r["id"]]["city"] for r in found["restaurants"]}
+    expect(cities <= {"Bengaluru"}, f"search returned other cities: {cities}")
 
 
 @scenario("closed_refused", "A dish from a closed restaurant can't be added")

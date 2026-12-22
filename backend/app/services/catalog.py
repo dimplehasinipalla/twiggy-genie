@@ -175,5 +175,33 @@ def get_menu(db: Session, user: User, restaurant_id: str) -> MenuResult:
     if not r.is_open:
         note = "This restaurant is CLOSED and can't take orders. " + note
     if r.city != user.city:
-        note = f"This restaurant is in {r.city}, but the user is in {user.city}. " + note
+        # Browsing another city's menu is fine (it was asked for by id); ordering from it is not.
+        reason = f"delivers only in {r.city}, not to {user.city}"
+        for d in dishes:
+            d.allowed = False
+            d.blocked_reasons = [*d.blocked_reasons, reason]
+        offers = similar_in_city(db, user, r.cuisine)
+        note = (
+            f"BROWSE ONLY: this restaurant is in {r.city} and can't deliver to the user in {user.city}. "
+            + (
+                f"Similar restaurants in {user.city}: " + "; ".join(f"{name} ({rid})" for rid, name in offers) + ". "
+                if offers
+                else ""
+            )
+            + note
+        )
     return MenuResult(restaurant=restaurant_out(r, user), dishes=dishes, note=note)
+
+
+def similar_in_city(db: Session, user: User, cuisine: str, limit: int = 3) -> list[tuple[str, str]]:
+    """(id, name) of open restaurants in the user's city with this cuisine and a dish safe for them."""
+    matches = [
+        r
+        for r in _catalog(db).values()
+        if r.city == user.city
+        and r.is_open
+        and r.cuisine.lower() == cuisine.lower()
+        and any(not dish_violations(user, d) for d in r.dishes)
+    ]
+    matches.sort(key=lambda r: -r.rating)
+    return [(r.id, r.name) for r in matches[:limit]]

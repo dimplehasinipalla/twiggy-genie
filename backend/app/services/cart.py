@@ -23,7 +23,7 @@ def _lines(db: Session, user: User) -> list[CartItem]:
     )
 
 
-def _check_dish_can_be_ordered(user: User, dish: Dish) -> None:
+def _check_dish_can_be_ordered(db: Session, user: User, dish: Dish) -> None:
     """The guardrail gate. Raises if this user must not get this dish."""
     if not dish.restaurant.is_open:
         raise DomainError(
@@ -38,10 +38,20 @@ def _check_dish_can_be_ordered(user: User, dish: Dish) -> None:
             422,
         )
     if dish.restaurant.city != user.city:
+        from app.services.catalog import similar_in_city
+
+        offers = similar_in_city(db, user, dish.restaurant.cuisine)
+        suggestion = (
+            f" {dish.restaurant.cuisine} restaurants that deliver to {user.city}: "
+            + "; ".join(f"{name} ({rid})" for rid, name in offers)
+            + "."
+            if offers
+            else f" Search restaurants in {user.city} instead."
+        )
         raise DomainError(
             "WRONG_CITY",
-            f"{dish.restaurant.name} is in {dish.restaurant.city}, but deliveries go to {user.city}. "
-            f"Pick a restaurant in {user.city}.",
+            f"Not added: {dish.restaurant.name} is in {dish.restaurant.city} and can't deliver to "
+            f"{user.city}.{suggestion}",
             422,
         )
 
@@ -102,7 +112,7 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replac
     dish = db.scalar(select(Dish).where(Dish.id == dish_id.strip().upper()).options(selectinload(Dish.restaurant)))
     if dish is None:
         raise not_found("dish", dish_id)
-    _check_dish_can_be_ordered(user, dish)
+    _check_dish_can_be_ordered(db, user, dish)
 
     lines = _lines(db, user)
     other = [li for li in lines if li.dish.restaurant_id != dish.restaurant_id]
@@ -159,5 +169,5 @@ def checkout_lines(db: Session, user: User) -> list[CartItem]:
     if not lines:
         raise DomainError("CART_EMPTY", "The cart is empty.", 409)
     for li in lines:
-        _check_dish_can_be_ordered(user, li.dish)
+        _check_dish_can_be_ordered(db, user, li.dish)
     return lines
