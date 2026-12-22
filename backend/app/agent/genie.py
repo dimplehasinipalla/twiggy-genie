@@ -191,7 +191,22 @@ async def _stream_completion(client, config: LLMConfig, messages: list[dict], to
                 call["name"] += tc.function.name
             if tc.function and tc.function.arguments:
                 call["arguments"] += tc.function.arguments
+            extra = _extra_content(tc)
+            if extra:
+                call["extra_content"] = extra
     yield ("final", "".join(text), calls, usage)
+
+
+def _extra_content(tool_call) -> dict | None:
+    """Provider data attached to a tool call that must be sent back unchanged.
+
+    Gemini 3 puts a `thought_signature` here (extra_content.google.thought_signature) and
+    rejects the next request with a 400 if the assistant message doesn't echo it.
+    """
+    extra = getattr(tool_call, "extra_content", None)
+    if extra is None:
+        extra = (getattr(tool_call, "model_extra", None) or {}).get("extra_content")
+    return extra or None
 
 
 # --- One chat turn ----------------------------------------------------------------------
@@ -266,6 +281,7 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                     "id": c["id"],
                     "type": "function",
                     "function": {"name": c["name"], "arguments": c["arguments"] or "{}"},
+                    **({"extra_content": c["extra_content"]} if c.get("extra_content") else {}),
                 }
                 for c in calls
             ]

@@ -38,7 +38,12 @@ class FakeLLM:
                 yield NS(choices=[NS(delta=NS(content=step, tool_calls=None))], usage=None)
             else:
                 calls = [
-                    NS(index=i, id=f"c{i}", function=NS(name=name, arguments=_json(args).replace("{cid}", cid)))
+                    NS(
+                        index=i,
+                        id=f"c{i}",
+                        function=NS(name=name, arguments=_json(args).replace("{cid}", cid)),
+                        extra_content={"google": {"thought_signature": f"sig-{name}"}},
+                    )
                     for i, (name, args) in enumerate(step)
                 ]
                 yield NS(choices=[NS(delta=NS(content=None, tool_calls=calls))], usage=None)
@@ -247,3 +252,12 @@ def test_schema_cleanup_for_providers():
         "properties": {"q": {"type": "string", "description": "d"}},
         "required": [],
     }
+
+
+def test_thought_signature_is_sent_back(client):
+    """Gemini 3 rejects a follow-up request unless each tool call's extra_content is echoed."""
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    llm = FakeLLM([[("view_cart", {})], "Your cart is empty."])
+    turn(token, "what's in my cart?", llm)
+    assistant = next(m for m in llm.seen[1] if m["role"] == "assistant")
+    assert assistant["tool_calls"][0]["extra_content"] == {"google": {"thought_signature": "sig-view_cart"}}
