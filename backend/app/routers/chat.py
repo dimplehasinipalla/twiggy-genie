@@ -7,6 +7,7 @@ JSON document, which the eval script uses.
 """
 
 import json
+import logging
 from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, HTTPException
@@ -19,6 +20,7 @@ from app.db import SessionLocal
 from app.deps import BearerToken, CurrentUser, DbSession
 from app.models import ChatSession, User
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["genie"])
 
 
@@ -35,7 +37,12 @@ async def _events(user_id: int, token: str, body: ChatRequest) -> AsyncIterator[
             async for event in run_turn(db, user, token, body.message, body.session_id):
                 yield event
         except Exception as e:  # report LLM/provider failures to the UI instead of a broken stream
-            yield {"type": "error", "message": f"Genie hit a problem: {type(e).__name__}: {str(e)[:300]}"}
+            log.exception("chat turn failed")
+            detail = str(e)
+            body = getattr(e, "body", None)  # provider errors (openai.APIStatusError) carry the reason here
+            if body and str(body) not in detail:
+                detail = f"{detail} {body}"
+            yield {"type": "error", "message": f"Genie hit a problem: {type(e).__name__}: {detail[:400]}"}
 
 
 @router.post("")

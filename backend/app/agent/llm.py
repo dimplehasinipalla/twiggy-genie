@@ -5,7 +5,7 @@ is three environment variables, no code change:
 
     LLM_BASE_URL  e.g. https://generativelanguage.googleapis.com/v1beta/openai/
     LLM_API_KEY   the provider's key
-    LLM_MODEL     e.g. gemini-2.5-flash
+    LLM_MODEL     e.g. gemini-3.5-flash-lite
 
 Cost is computed from token usage and the prices you set (USD per million tokens),
 so the eval report shows real numbers for the model you actually use.
@@ -16,6 +16,8 @@ from dataclasses import dataclass
 
 from openai import AsyncOpenAI
 
+# gemini-2.5-flash was retired; 3.5 Flash-Lite is stable, and its price matches the cost defaults below.
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
@@ -36,7 +38,7 @@ def load_config() -> LLMConfig:
     return LLMConfig(
         base_url=os.getenv("LLM_BASE_URL") or GEMINI_URL,
         api_key=os.getenv("LLM_API_KEY", ""),
-        model=os.getenv("LLM_MODEL") or "gemini-2.5-flash",
+        model=os.getenv("LLM_MODEL") or DEFAULT_MODEL,
         input_usd_per_mtok=float(os.getenv("LLM_INPUT_USD_PER_MTOK", "0.30")),
         output_usd_per_mtok=float(os.getenv("LLM_OUTPUT_USD_PER_MTOK", "2.50")),
     )
