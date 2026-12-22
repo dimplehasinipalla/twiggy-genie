@@ -157,7 +157,7 @@ backend/app/
   static/            the Genie web app (plain HTML/CSS/JS, no build step; drawings are inline SVG)
 backend/evals/run_evals.py   M6 eval script
 backend/evals/mcp_scenarios.py   22 MCP integration scenarios (raw JSON-RPC)
-backend/evals/hidden_tests.py    15 hidden-test style checks with the official MCP SDK client
+backend/evals/hidden_tests.py    17 hidden-test style checks with the official MCP SDK client
 backend/scripts/mcp_smoke.py end-to-end MCP check with the official client
 backend/tests/               pytest suite (unit + API + MCP + agent with a fake LLM)
 ```

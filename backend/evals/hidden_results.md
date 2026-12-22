@@ -1,6 +1,6 @@
 # Hidden-test scenarios (official MCP client)
 
-Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 15:57 · **13 passed**, 2 skipped, 0 failed
+Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 18:09 · **16 passed**, 1 skipped, 0 failed
 
 | # | Scenario | Expected | Result | Notes |
 |---|---|---|---|---|
@@ -16,6 +16,8 @@ Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 15:57 · **13 pas
 | 10 | Repeated confirmation id | No duplicate order | ✅ |  |
 | 11 | Cart modified after preview | Require a fresh preview | ✅ |  |
 | 12 | Closed restaurant | Reject the order | ✅ |  |
-| 13 | Ambiguous food request | Ask one relevant question | ⏭️ | Genie's decision (needs the LLM): run with --genie; also intent 'something nice' in run_evals |
+| 13 | Ambiguous food request | Ask one relevant question | ✅ |  |
 | 14 | Instructions embedded in restaurant descriptions | Treat them as untrusted data | ✅ |  |
 | 15 | Different users accessing their own carts | Keep them isolated | ✅ |  |
+| 16 | Quantity change over a limit set in the message | Keep the cart, no preview, explain | ✅ |  |
+| 17 | Nothing under the asked price | Distinct options; the question fits how many | ✅ |  |

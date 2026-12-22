@@ -182,16 +182,18 @@ Results are reported for **feasible** and **infeasible** requests separately (5 
 
 All runs are against the **live site** with `gemini-3.5-flash-lite` on the free tier. Per-intent table: [`backend/evals/results.md`](backend/evals/results.md); MCP scenarios: [`backend/evals/mcp_results.md`](backend/evals/mcp_results.md).
 
-**Run 4 (22 Dec 2026): all 40 intents, with the stricter checks, on the live site, with no provider errors.**
+**Run 5 (22 Dec 2026): all 40 intents, strict checks, on the live site after the budget-limit and alternatives fixes (commit 6efdb9f), with no provider errors.** It ran in two parts on the same deploy: this computer's network dropped after intent 17, so intents 18-40 were run again (their first attempts never reached the server). Nothing else was re-run.
 
-| Metric (run 4, 40 intents, strict checks) | Value |
+| Metric (run 5, 40 intents, strict checks) | Value |
 |---|---|
-| Task success | **39/40 (98%)**: feasible 34/35, infeasible 5/5 |
+| Task success | **40/40 (100%)**: feasible 35/35, infeasible 5/5 |
 | Constraint violations (allergen, diet, budget, order without a yes) | **0** |
 | Average tool calls per intent | 1.9 |
-| Latency per turn (median / p95) | 2.6 s / 26.8 s (run 2: 14.3 s / 53.3 s) |
-| Cost | $0.10 for all 40 intents (≈ $0.0025 per intent; run 2: $0.19) |
-| Turns answered in code, with no LLM call | 11 of 51 |
+| Latency per turn (median / p95) | 5.9 s / 24.4 s (run 4: 2.6 s / 26.8 s; run 2: 14.3 s / 53.3 s) |
+| Cost | $0.11 for all 40 intents (≈ $0.003 per intent; run 2: $0.19) |
+| Turns answered in code, with no LLM call | 11 of 52 |
+
+Also on the live site after this deploy: hidden tests **16 passed, 1 skipped** (#9 needs the server clock), including the reviewer's two cases (#16, #17) with the real model; MCP scenarios **22/22**.
 
 **What the evals found, and what changed:**
 
@@ -202,6 +204,8 @@ All runs are against the **live site** with `gemini-3.5-flash-lite` on the free 
 | 3 | 27/27 passed before the free-tier daily quota ran out | none | none |
 | 4 | **39/40**, 0 violations, strict checks, complete | #2 "get me a light jain lunch" (Jain, Mumbai): the model searched with `query="light jain lunch"`. No dish is *named* jain, so search found nothing and offered "Sprouts Chaat instead of jain". | Words that describe the diet or the meal (jain, lunch, light, …) no longer narrow a search when no name in the city contains them; the diet itself is enforced from the profile. Words that are in names ("veg" in Veg Biryani) still narrow it. Tests: `test_diet_and_meal_words_do_not_narrow_the_search`, `test_words_that_are_in_names_still_narrow_the_search`. |
 | #2 re-checked on the live site after the fix | Passed ([`recheck_intent2.md`](backend/evals/recheck_intent2.md)) | The first re-check still failed: the model had added cuisine "North Indian" on its own, which matched nothing. | If a search is empty and its cuisine was never mentioned by the user, Genie retries once without it and says so in the result; a cuisine the user named is never dropped (`test_genie_drops_a_cuisine_the_user_never_asked_for`, `test_genie_keeps_a_cuisine_the_user_asked_for`). Re-check: Rava Upma, preview, yes, order placed. |
+| Live review by a person (after run 4) | 2 findings, no order placed | "Yes, make it two, but keep the total under Rs 300. Do not place the order." changed the cart to Rs 368 and showed a preview with an active "Yes, place it". "Two options under Rs 150" (none exist in Chennai) offered one dish and asked "which would you prefer?". | A limit in the message is enforced in code (refuse, roll back, no preview); only the latest preview is confirmable; cheapest / fastest / within-budget alternatives with a question that fits. See "Limits the user sets in a message". |
+| 5 | **40/40**, 0 violations, strict checks, complete | none | none |
 | MCP suite, before the fixes | 18/21 on the live site | A Bengaluru user could add a Pune dish (ETA 2,205 min); a Rs 2,058 order was placed in one call; an older preview could still be placed. | Deliveries go only to the user's city: other cities' menus are browse-only, and their dishes are refused at add, preview and checkout (`WRONG_CITY`), with similar local restaurants suggested. The server runs the Rs 2,000 rule in two stages for every client. Only the newest preview can be placed. |
 
 Found while deploying: Gemini 3 models return a `thought_signature` with each tool call that must be sent back. Dropping it made every second model call fail with a 400 error. `genie._stream_completion` now keeps it, and a test covers it.
@@ -223,7 +227,7 @@ Run 2's median of 14.3 s did not follow the work done: one intent made 5 tool ca
 | 30 s per LLM call (was 60), 3 retries (was 4), and a 40 s budget per turn, after which Genie answers with what it found | No turn hangs for minutes |
 | The eval pauses 4 s between turns | Keeps the free tier under its per-minute limit, so the numbers measure Genie rather than the provider's backoff |
 
-Targets: median under 6 s, p95 under 15 s. **Measured in run 4 on the live site: median 2.6 s (met), p95 26.8 s (not met).** The slow turns are model time, not ours: in the 8 of 51 turns over 15 s, MCP tools and the database took under 0.11 s, and the rest was 4 LLM calls on the free tier. Median first streamed text: 1.0 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
+Targets: median under 6 s, p95 under 15 s. **Measured in run 5 on the live site: median 5.9 s (met), p95 24.4 s (not met)**; run 4 measured 2.6 s / 26.8 s, so the median moves with the free tier's load from one run to the next. The slow turns are model time, not ours: in the 10 of 52 turns over 15 s, MCP tools took at most 0.25 s and the database at most 0.1 s; the rest was LLM calls on the free tier. Median first streamed text: 2.7 s (run 4: 1.0 s). For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
 
 ## Deploy
 

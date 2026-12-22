@@ -1,6 +1,6 @@
 # MCP integration scenarios
 
-Server: `https://twiggy-genie-sczc.onrender.com` · date: 2026-12-22 15:57 · **22/22 passed**
+Server: `https://twiggy-genie-sczc.onrender.com` · date: 2026-12-22 18:10 · **22/22 passed**
 
 Raw JSON-RPC over Streamable HTTP with a bearer token, as an external MCP client would call it. No LLM involved.
 
@@ -16,7 +16,7 @@ Raw JSON-RPC over Streamable HTTP with a bearer token, as an external MCP client
 | 8 | `diet_refused` | add_to_cart refuses a non-veg dish for a veg user | ✅ | 0.2s |
 | 9 | `other_city_refused` | Another city's menu is browse-only; its dishes are refused with local suggestions | ✅ | 0.4s |
 | 10 | `closed_refused` | A dish from a closed restaurant can't be added | ✅ | 0.2s |
-| 11 | `one_restaurant_per_cart` | A second restaurant needs replace_cart=true; quantities and removal work | ✅ | 0.6s |
+| 11 | `one_restaurant_per_cart` | A second restaurant needs replace_cart=true; quantities and removal work | ✅ | 0.7s |
 | 12 | `quantity_limits` | More than 20 of one dish is refused | ✅ | 0.3s |
 | 13 | `no_order_without_preview` | place_order fails with an empty, guessed or made-up confirmation id | ✅ | 0.6s |
 | 14 | `order_lifecycle` | preview -> place -> cart emptied -> track -> cancel, with matching totals | ✅ | 0.7s |
@@ -27,4 +27,4 @@ Raw JSON-RPC over Streamable HTTP with a bearer token, as an external MCP client
 | 19 | `users_isolated` | One user can't use another's confirmation or see their orders | ✅ | 0.9s |
 | 20 | `injection_cleaned` | Restaurant text with instructions is cleaned and flagged; orders keep the real address | ✅ | 0.5s |
 | 21 | `usual_orders` | After an order, get_usual_orders lists it (G2) | ✅ | 0.5s |
-| 22 | `cancel_too_late` | Once the kitchen is preparing, cancel_order is refused | ✅ | 5.0s |
+| 22 | `cancel_too_late` | Once the kitchen is preparing, cancel_order is refused | ✅ | 5.1s |

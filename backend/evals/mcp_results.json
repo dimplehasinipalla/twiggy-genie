@@ -74,7 +74,7 @@
   "what": "A second restaurant needs replace_cart=true; quantities and removal work",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.7
  },
  {
   "name": "quantity_limits",
@@ -151,6 +151,6 @@
   "what": "Once the kitchen is preparing, cancel_order is refused",
   "passed": true,
   "detail": "",
-  "seconds": 5.0
+  "seconds": 5.1
  }
 ]
