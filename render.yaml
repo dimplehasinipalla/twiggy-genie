@@ -1,0 +1,23 @@
+# Render Blueprint (free alternative to Railway). New > Blueprint > pick this repo.
+# Secrets are asked for in the Render dashboard (sync: false); they never live in the repo.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: SIM_SECONDS_PER_MINUTE
+        value: "2"

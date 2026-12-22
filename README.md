@@ -124,12 +124,16 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 
 | Piece | Where | Notes |
 |---|---|---|
-| Database | Neon Postgres, `ap-southeast-1` (Singapore) | Pooled connection string is fine (prepared statements disabled) |
-| App | Railway, Southeast Asia, built from `backend/Dockerfile` | Health check on `/health`; tables, seed and demo users are created on first boot |
+| Database | Neon Postgres, `ap-southeast-1` (Singapore) | The pooled connection string is fine (prepared statements are disabled) |
+| App | Docker image from `backend/Dockerfile`, on Railway **or** Render | Health check on `/health`. Tables, seed data and demo users are created on first boot. |
 | CI | GitHub Actions | Ruff + pytest on every push |
 
-Railway settings: **Root Directory** `/backend`, **Config file** `/backend/railway.json`.
-Variables: `DATABASE_URL`, `LLM_API_KEY` (plus `LLM_BASE_URL` / `LLM_MODEL` if not using Gemini).
+**Railway:** set **Root Directory** to `/backend` and **Config file** to `/backend/railway.json`. Set the variables `DATABASE_URL` and `LLM_API_KEY`.
+
+**Render (free):**
+1. Go to **New → Blueprint** and pick this repo. [`render.yaml`](render.yaml) configures it.
+2. Enter `DATABASE_URL` and `LLM_API_KEY` when asked.
+3. Free instances sleep after 15 idle minutes. To prevent that, set the repo variable `LIVE_URL`; the [`keepalive`](.github/workflows/keepalive.yml) workflow then pings `/health` every 10 minutes. You can also use an external pinger such as cron-job.org.
 
 ## Security notes
 

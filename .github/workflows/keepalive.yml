@@ -1,0 +1,14 @@
+# Free hosts (Render free) sleep after 15 idle minutes. This pings /health so the
+# live link answers fast. Set the repo variable LIVE_URL (Settings > Variables > Actions)
+# to the deployed URL; without it the job does nothing.
+name: keepalive
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.LIVE_URL != '' }}
+    steps:
+      - run: curl -fsS --max-time 90 --retry 2 "${{ vars.LIVE_URL }}/health"
