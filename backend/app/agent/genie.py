@@ -24,6 +24,10 @@ from app.models import ChatSession, User
 from app.services.preferences import usual_summary
 
 MAX_STEPS = 10  # LLM calls per turn, so a confused model can't loop forever
+STEP_LIMIT_NUDGE = (
+    "Stop calling tools. Reply to the user now with what you found so far: the best option, "
+    "or one short question if you need more information."
+)
 MALFORMED_NUDGE = "Your last message was empty or malformed. Reply to the user in plain sentences, or call a tool."
 HISTORY_LIMIT = 40  # messages kept in the model's context
 TOOL_TEXT_LIMIT = 6000  # characters of one tool result shown to the model
@@ -157,7 +161,9 @@ def _trim(messages: list[dict]) -> list[dict]:
 
 async def _stream_completion(client, config: LLMConfig, messages: list[dict], tools: list[dict]):
     """Yield ("text", delta) while streaming, then ("final", text, tool_calls, usage)."""
-    kwargs: dict = {"model": config.model, "messages": messages, "tools": tools, "temperature": 0.2, "stream": True}
+    kwargs: dict = {"model": config.model, "messages": messages, "temperature": 0.2, "stream": True}
+    if tools:  # an empty list means "answer in words now" (see the step limit in run_turn)
+        kwargs["tools"] = tools
     try:
         stream = await client.chat.completions.create(**kwargs, stream_options={"include_usage": True})
     except Exception:  # some providers don't accept stream_options
@@ -331,9 +337,28 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                 yield {"type": "order", "order": data}
             history.append({"role": "tool", "tool_call_id": c["id"], "content": _tool_text(c["name"], ok, data)})
     else:
-        reply = "Sorry, I couldn't finish that. Could you say it another way?"
+        # Eval #21: the model kept calling tools until the step limit. Instead of giving up,
+        # ask once more with no tools, so it must answer with what it already found.
+        llm_calls += 1
+        messages = [{"role": "system", "content": system_prompt(user, usual)}] + _trim(history)
+        messages.append({"role": "system", "content": STEP_LIMIT_NUDGE})
+        text = ""
+        try:
+            async for part in _stream_completion(client, config, messages, []):
+                if part[0] == "text":
+                    yield {"type": "text", "delta": part[1]}
+                else:
+                    text, usage = part[1], part[3]
+                    if usage:
+                        tokens_in += usage.prompt_tokens or 0
+                        tokens_out += usage.completion_tokens or 0
+        except Exception:
+            text = ""
+        reply = text if _is_real_reply(text) else "Sorry, I couldn't finish that. Could you say it another way?"
+        if reply != text:
+            yield {"type": "text_reset"}
+            yield {"type": "text", "delta": reply}
         history.append({"role": "assistant", "content": reply})
-        yield {"type": "text", "delta": reply}
 
     chat.messages = _trim(history)
     chat.gate = gate.to_dict()

@@ -277,3 +277,15 @@ def test_reply_language_rule_in_prompt():
     from app.agent.genie import SYSTEM_PROMPT
 
     assert "English gets English" in SYSTEM_PROMPT
+
+
+def test_step_limit_ends_with_a_real_answer(client):
+    """If the model keeps calling tools, Genie asks once more without tools instead of giving up."""
+    from app.agent.genie import MAX_STEPS
+
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    llm = FakeLLM([[("view_cart", {})]] * MAX_STEPS + ["Your cart is empty. What would you like?"])
+    events = turn(token, "what's in my cart?", llm)
+    done = next(e for e in events if e["type"] == "done")
+    assert done["reply"] == "Your cart is empty. What would you like?"
+    assert done["llm_calls"] == MAX_STEPS + 1
