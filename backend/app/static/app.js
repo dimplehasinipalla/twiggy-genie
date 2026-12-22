@@ -140,17 +140,20 @@ function addMessage(role, text) {
 }
 
 // A friendly "couldn't answer" card with a one-tap retry of the same message.
+// With no retryText (e.g. the daily limit is used up) there is no button: retrying cannot help.
 function addProblem(message, retryText) {
-  const retry = el("button", { class: "retry", type: "button" }, "Try again");
   const card = el("div", { class: "msg problem" },
     el("span", { class: "problem-icon", "aria-hidden": "true" }, "🧑‍🍳"),
-    el("span", {}, message),
-    retry);
-  retry.addEventListener("click", () => {
-    if (state.busy) return;
-    card.remove();
-    send(retryText, true);
-  });
+    el("span", {}, message));
+  if (retryText) {
+    const retry = el("button", { class: "retry", type: "button" }, "Try again");
+    retry.addEventListener("click", () => {
+      if (state.busy) return;
+      card.remove();
+      send(retryText, true);
+    });
+    card.append(retry);
+  }
   $("#messages").append(card);
   card.scrollIntoView({ block: "end" });
   return card;
@@ -221,7 +224,7 @@ async function send(text, retrying = false) {
         if (!["DELIVERED", "CANCELLED"].includes(ev.order.status)) trackOrder(ev.order.order_id);
       } else if (ev.type === "error") {
         if (bubble) { bubble.remove(); bubble = null; reply = ""; }
-        addProblem(ev.message, text);
+        addProblem(ev.message, ev.code === "closed" ? null : text);
       } else if (ev.type === "done") {
         if (bubble) bubble.classList.remove("typing");
         if (ev.reply) speak(ev.reply);

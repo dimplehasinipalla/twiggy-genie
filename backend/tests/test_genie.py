@@ -315,3 +315,28 @@ def test_chat_without_llm_key_is_friendly(client, monkeypatch):
     token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
     r = client.post("/api/chat", json={"message": "hi"}, headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 503 and r.json()["detail"] == RESTING
+
+
+def test_daily_quota_says_when_genie_is_back():
+    from datetime import UTC, datetime
+
+    import httpx
+    import openai
+
+    from app.routers.chat import friendly_error, reopens_at
+
+    req = httpx.Request("POST", "http://llm/chat/completions")
+    body = [
+        {
+            "error": {
+                "code": 429,
+                "details": [{"violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}],
+            }
+        }
+    ]
+    daily = openai.RateLimitError("Error code: 429", response=httpx.Response(429, request=req), body=body)
+    event = friendly_error(daily)
+    assert event["code"] == "closed" and f"{reopens_at()} IST" in event["message"]
+    # Midnight Pacific is 1:30 PM in India in winter (PST) and 12:30 PM in summer (PDT).
+    assert reopens_at(datetime(2026, 12, 22, 7, 0, tzinfo=UTC)) == "1:30 PM"
+    assert reopens_at(datetime(2026, 7, 1, 3, 0, tzinfo=UTC)) == "12:30 PM"

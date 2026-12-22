@@ -9,6 +9,8 @@ JSON document, which the eval script uses.
 import json
 import logging
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import openai
 from fastapi import APIRouter, HTTPException
@@ -48,12 +50,32 @@ BUSY = "Genie is busy cooking up lots of orders right now. Please try again in a
 UNREACHABLE = "Genie couldn't reach its kitchen just now. Please try again."
 FAILED = "Sorry, something went wrong on our side. Please try that again."
 RESTING = "Genie is resting right now. You can still browse restaurants and order through the MCP tools."
+CLOSED = (
+    "Genie has taken so many orders today that its kitchen is closed for now. "
+    "It opens again at {time} IST. Thanks for your patience!"
+)
+
+
+def reopens_at(now: datetime | None = None) -> str:
+    """When a provider's daily quota resets (midnight Pacific time), as Indian time, e.g. '1:30 PM'."""
+    pacific = (now or datetime.now(UTC)).astimezone(ZoneInfo("America/Los_Angeles"))
+    midnight = (pacific + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ist = midnight.astimezone(ZoneInfo("Asia/Kolkata"))
+    return ist.strftime("%I:%M %p").lstrip("0")
+
+
+def _is_daily_quota(e: Exception) -> bool:
+    """A per-day cap (waiting a minute will not help) rather than a per-minute one."""
+    detail = f"{getattr(e, 'body', '')} {e}".lower()
+    return "perday" in detail or "per day" in detail
 
 
 def friendly_error(e: Exception) -> dict:
     """Map a provider/agent failure to a message fit for users (and evaluators)."""
     status = getattr(e, "status_code", None)
     if isinstance(e, openai.RateLimitError) or status == 429:
+        if _is_daily_quota(e):
+            return {"type": "error", "code": "closed", "message": CLOSED.format(time=reopens_at())}
         return {"type": "error", "code": "busy", "message": BUSY}
     if isinstance(e, openai.APIConnectionError | openai.APITimeoutError) or (status and status >= 500):
         return {"type": "error", "code": "unreachable", "message": UNREACHABLE}
