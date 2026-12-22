@@ -86,8 +86,15 @@
       <div class="chat">
         <div id="messages" class="messages"></div>
         <div id="suggestions" class="suggestions"></div>
+        <div id="voice-hint" class="voice-hint hidden" role="status" aria-live="polite"></div>
         <form id="chat-form" class="composer">
-          <button type="button" id="mic" class="ghost mic" title="Speak">🎤</button>
+          <button type="button" id="mic" class="mic" title="Tap and speak your order" aria-label="Speak your order" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" stroke="none"/>
+              <path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/><path d="M8.5 21.5h7"/>
+            </svg>
+          </button>
+          <button type="button" id="mic-lang" class="mic-lang" title="Voice language: English (tap for Hindi)">EN</button>
           <input id="chat-input" autocomplete="off" placeholder="e.g. something spicy under Rs 300 in 30 minutes">
           <button class="primary" type="submit" id="send">Send</button>
         </form>

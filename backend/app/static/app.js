@@ -182,6 +182,8 @@ async function send(text, retrying = false) {
   $("#send").disabled = true;
   $("#suggestions").replaceChildren();
   if (!retrying) addMessage("user", text);  // a retry re-sends the message already shown
+  const viaVoice = voice.fromVoice;  // spoken questions get spoken answers
+  voice.fromVoice = false;
 
   const trace = el("div", { class: "trace" });
   $("#messages").append(trace);
@@ -227,7 +229,7 @@ async function send(text, retrying = false) {
         addProblem(ev.message, ev.code === "closed" ? null : text);
       } else if (ev.type === "done") {
         if (bubble) bubble.classList.remove("typing");
-        if (ev.reply) speak(ev.reply);
+        if (ev.reply) speak(ev.reply, viaVoice);
       }
     });
   } catch (err) {
@@ -303,24 +305,126 @@ async function trackOrder(orderId) {
 }
 
 // ---------- voice (bonus) ----------
-function speak(text) {
-  if (!$("#speak-toggle").checked || !("speechSynthesis" in window)) return;
+const VOICE_LANGS = [
+  { code: "en-IN", label: "EN", name: "English" },
+  { code: "hi-IN", label: "हि", name: "Hindi" },
+];
+const voice = { listening: false, langIdx: 0, fromVoice: false };
+
+function voiceHint(text, tone = "") {
+  const hint = $("#voice-hint");
+  hint.textContent = text || "";
+  hint.className = `voice-hint ${tone}`;
+  hint.classList.toggle("hidden", !text);
+}
+
+// Text that sounds right when read out: no markdown stars, no emoji, "Rs" said as rupees.
+function speakable(text) {
+  return text
+    .replace(/[*_`#]/g, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/\bRs\.? ?(\d)/g, "rupees $1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function speak(text, force = false) {
+  if (!(force || $("#speak-toggle").checked) || !("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/Rs /g, "rupees "));
-  u.lang = "en-IN";
+  const u = new SpeechSynthesisUtterance(speakable(text));
+  u.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+  const voices = speechSynthesis.getVoices();
+  u.voice = voices.find((v) => v.lang === u.lang) || voices.find((v) => v.lang.startsWith(u.lang.slice(0, 2))) || null;
+  u.rate = 1.02;
   speechSynthesis.speak(u);
 }
 
 function setupVoice() {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const mic = $("#mic");
-  if (!Recognition) { mic.classList.add("hidden"); return; }
+  const langBtn = $("#mic-lang");
+  const input = $("#chat-input");
+  const placeholder = input.placeholder;
+
+  langBtn.addEventListener("click", () => {
+    voice.langIdx = (voice.langIdx + 1) % VOICE_LANGS.length;
+    const lang = VOICE_LANGS[voice.langIdx];
+    const next = VOICE_LANGS[(voice.langIdx + 1) % VOICE_LANGS.length];
+    langBtn.textContent = lang.label;
+    langBtn.title = `Voice language: ${lang.name} (tap for ${next.name})`;
+    voiceHint(`Voice language: ${lang.name}`);
+    setTimeout(() => { if ($("#voice-hint").textContent.startsWith("Voice language")) voiceHint(""); }, 1800);
+  });
+
+  if (!Recognition) {
+    mic.classList.add("unsupported");
+    mic.title = "Voice ordering works in Chrome or Edge";
+    langBtn.classList.add("hidden");
+    mic.addEventListener("click", () => voiceHint("Voice ordering works in Chrome or Edge. You can type here instead.", "warn"));
+    return;
+  }
+
   const rec = new Recognition();
-  rec.lang = "en-IN";
-  rec.interimResults = false;
-  rec.onresult = (e) => send(e.results[0][0].transcript);
-  rec.onend = () => mic.classList.remove("listening");
-  mic.addEventListener("click", () => { mic.classList.add("listening"); rec.start(); });
+  rec.interimResults = true;  // show words as they are spoken
+  rec.continuous = false;     // stop by itself after a pause
+  let heard = "";
+  let gotWords = false;
+  let failed = false;
+
+  const MESSAGES = {
+    "not-allowed": "The microphone is blocked. Click the icon left of the address bar and allow the microphone.",
+    "service-not-allowed": "The microphone is blocked. Click the icon left of the address bar and allow the microphone.",
+    "no-speech": "I didn't hear anything. Tap the mic and try again.",
+    "audio-capture": "No microphone found. Check that one is connected.",
+    "network": "Voice needs an internet connection. You can type instead.",
+  };
+
+  rec.onstart = () => {
+    voice.listening = true;
+    mic.classList.add("listening");
+    mic.setAttribute("aria-pressed", "true");
+    input.placeholder = "Listening… speak now";
+    voiceHint("Listening… tap the mic again when you're done", "live");
+  };
+  rec.onresult = (e) => {
+    let final = "";
+    let interim = "";
+    for (const r of e.results) (r.isFinal ? (final += r[0].transcript) : (interim += r[0].transcript));
+    heard = final;
+    gotWords = true;
+    input.value = (final + interim).trim();
+  };
+  rec.onerror = (e) => {
+    if (e.error === "aborted") return;
+    failed = true;
+    voiceHint(MESSAGES[e.error] || "Voice didn't work this time. Tap the mic to try again.", "warn");
+  };
+  rec.onend = () => {
+    voice.listening = false;
+    mic.classList.remove("listening");
+    mic.setAttribute("aria-pressed", "false");
+    input.placeholder = placeholder;
+    const text = (heard || (gotWords ? input.value : "")).trim();
+    if (text && !failed) {
+      voiceHint("");
+      input.value = "";
+      voice.fromVoice = true;
+      send(text);
+    } else if (!failed) {
+      voiceHint("");
+    }
+  };
+
+  mic.addEventListener("click", () => {
+    if (voice.listening) { rec.stop(); return; }
+    if (state.busy) return;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();  // don't listen to Genie talking
+    heard = "";
+    gotWords = false;
+    failed = false;
+    rec.lang = VOICE_LANGS[voice.langIdx].code;
+    try { rec.start(); } catch { /* already starting */ }
+  });
 }
 
 // ---------- food theme (decorative, drawn with emoji: no image downloads) ----------
