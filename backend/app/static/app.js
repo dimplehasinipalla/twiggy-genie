@@ -139,6 +139,23 @@ function addMessage(role, text) {
   return node;
 }
 
+// A friendly "couldn't answer" card with a one-tap retry of the same message.
+function addProblem(message, retryText) {
+  const retry = el("button", { class: "retry", type: "button" }, "Try again");
+  const card = el("div", { class: "msg problem" },
+    el("span", { class: "problem-icon", "aria-hidden": "true" }, "🧑‍🍳"),
+    el("span", {}, message),
+    retry);
+  retry.addEventListener("click", () => {
+    if (state.busy) return;
+    card.remove();
+    send(retryText, true);
+  });
+  $("#messages").append(card);
+  card.scrollIntoView({ block: "end" });
+  return card;
+}
+
 function summarize(name, ok, data) {
   if (!ok) return String(data).replace(/^Error executing tool \w+: /, "");
   if (name === "search_restaurants") return `${data.count} restaurant(s) found`;
@@ -156,12 +173,12 @@ function addTrace(container, event, args) {
   container.scrollIntoView({ block: "end" });
 }
 
-async function send(text) {
+async function send(text, retrying = false) {
   if (state.busy || !text.trim()) return;
   state.busy = true;
   $("#send").disabled = true;
   $("#suggestions").replaceChildren();
-  addMessage("user", text);
+  if (!retrying) addMessage("user", text);  // a retry re-sends the message already shown
 
   const trace = el("div", { class: "trace" });
   $("#messages").append(trace);
@@ -203,14 +220,15 @@ async function send(text) {
         renderOrder(ev.order);
         if (!["DELIVERED", "CANCELLED"].includes(ev.order.status)) trackOrder(ev.order.order_id);
       } else if (ev.type === "error") {
-        addMessage("error", ev.message);
+        if (bubble) { bubble.remove(); bubble = null; reply = ""; }
+        addProblem(ev.message, text);
       } else if (ev.type === "done") {
         if (bubble) bubble.classList.remove("typing");
         if (ev.reply) speak(ev.reply);
       }
     });
   } catch (err) {
-    addMessage("error", err.message);
+    addProblem(err.message || "Sorry, something went wrong. Please try again.", text);
   } finally {
     state.busy = false;
     $("#send").disabled = false;

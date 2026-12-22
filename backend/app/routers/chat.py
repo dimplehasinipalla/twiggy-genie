@@ -10,6 +10,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 
+import openai
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -37,18 +38,33 @@ async def _events(user_id: int, token: str, body: ChatRequest) -> AsyncIterator[
             async for event in run_turn(db, user, token, body.message, body.session_id):
                 yield event
         except Exception as e:  # report LLM/provider failures to the UI instead of a broken stream
-            log.exception("chat turn failed")
-            detail = str(e)
-            body = getattr(e, "body", None)  # provider errors (openai.APIStatusError) carry the reason here
-            if body and str(body) not in detail:
-                detail = f"{detail} {body}"
-            yield {"type": "error", "message": f"Genie hit a problem: {type(e).__name__}: {detail[:400]}"}
+            # Full details (provider message, quota names) go to the server log only; the user
+            # gets a short, friendly message they can act on.
+            log.exception("chat turn failed: %s", getattr(e, "body", None) or e)
+            yield friendly_error(e)
+
+
+BUSY = "Genie is busy cooking up lots of orders right now. Please try again in a minute."
+UNREACHABLE = "Genie couldn't reach its kitchen just now. Please try again."
+FAILED = "Sorry, something went wrong on our side. Please try that again."
+RESTING = "Genie is resting right now. You can still browse restaurants and order through the MCP tools."
+
+
+def friendly_error(e: Exception) -> dict:
+    """Map a provider/agent failure to a message fit for users (and evaluators)."""
+    status = getattr(e, "status_code", None)
+    if isinstance(e, openai.RateLimitError) or status == 429:
+        return {"type": "error", "code": "busy", "message": BUSY}
+    if isinstance(e, openai.APIConnectionError | openai.APITimeoutError) or (status and status >= 500):
+        return {"type": "error", "code": "unreachable", "message": UNREACHABLE}
+    return {"type": "error", "code": "failed", "message": FAILED}
 
 
 @router.post("")
 async def chat(body: ChatRequest, user: CurrentUser, token: BearerToken, stream: bool = True):
     if not load_config().configured:
-        raise HTTPException(503, "Genie is not configured: set LLM_API_KEY on the server.")
+        log.warning("chat requested but LLM_API_KEY is not set")
+        raise HTTPException(503, RESTING)
     events = _events(user.id, token, body)
     if not stream:
         collected = [e async for e in events]

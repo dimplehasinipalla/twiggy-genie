@@ -289,3 +289,29 @@ def test_step_limit_ends_with_a_real_answer(client):
     done = next(e for e in events if e["type"] == "done")
     assert done["reply"] == "Your cart is empty. What would you like?"
     assert done["llm_calls"] == MAX_STEPS + 1
+
+
+def test_provider_errors_become_friendly_messages():
+    import httpx
+    import openai
+
+    from app.routers.chat import BUSY, FAILED, UNREACHABLE, friendly_error
+
+    req = httpx.Request("POST", "http://llm/chat/completions")
+    quota = openai.RateLimitError(
+        "Error code: 429 quota exceeded", response=httpx.Response(429, request=req), body={"quota": "free_tier"}
+    )
+    down = openai.APIConnectionError(request=req)
+    assert friendly_error(quota) == {"type": "error", "code": "busy", "message": BUSY}
+    assert friendly_error(down)["message"] == UNREACHABLE
+    assert friendly_error(ValueError("boom"))["message"] == FAILED
+    assert "429" not in BUSY and "quota" not in BUSY.lower()  # no technical words for users
+
+
+def test_chat_without_llm_key_is_friendly(client, monkeypatch):
+    from app.routers.chat import RESTING
+
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    r = client.post("/api/chat", json={"message": "hi"}, headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 503 and r.json()["detail"] == RESTING

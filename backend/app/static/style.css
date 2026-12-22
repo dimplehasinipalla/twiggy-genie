@@ -182,3 +182,19 @@ button.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0
   .food-sky span { animation: none; display: none; }
   .auth-card { animation: none; }
 }
+
+/* Friendly "couldn't answer" card (no technical errors shown to users) */
+.msg.problem {
+  align-self: flex-start; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #fff8e6; color: #6b4b00; border: 1px solid #ffe08a;
+  box-shadow: 0 2px 8px -4px rgba(160, 110, 0, 0.35); white-space: normal;
+}
+.problem-icon { font-size: 20px; }
+.msg.problem .retry {
+  margin-left: auto; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: white; border: 1px solid #f0b400; color: #8a5a00;
+}
+.msg.problem .retry:hover { background: #fff1c2; }
+.msg.problem { flex-wrap: nowrap; }
+.msg.problem > span:nth-child(2) { flex: 1; min-width: 0; }
+.msg.problem .retry { flex-shrink: 0; }

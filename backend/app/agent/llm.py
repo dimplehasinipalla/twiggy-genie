@@ -45,7 +45,9 @@ def load_config() -> LLMConfig:
 
 
 def make_client(config: LLMConfig) -> AsyncOpenAI:
-    return AsyncOpenAI(base_url=config.base_url, api_key=config.api_key, timeout=60, max_retries=2)
+    # Free tiers answer "429: slow down" when several requests arrive in the same minute.
+    # The SDK backs off (honouring Retry-After) and retries, so short bursts never reach the user.
+    return AsyncOpenAI(base_url=config.base_url, api_key=config.api_key, timeout=60, max_retries=4)
 
 
 def cost_usd(config: LLMConfig, input_tokens: int, output_tokens: int) -> float:

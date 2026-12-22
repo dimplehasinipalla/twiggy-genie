@@ -91,7 +91,7 @@ class Runner:
                 headers={"Authorization": f"Bearer {token}"},
             )
             if r.status_code == 503:  # no LLM key on the server: retrying won't help
-                raise RuntimeError(r.json().get("detail", "Genie is not configured"))
+                raise RuntimeError("Genie is not configured on the server (LLM_API_KEY)")
             if r.status_code == 200 and not r.json().get("error"):
                 break
             time.sleep(10 * (attempt + 1))  # rate limits on free LLM tiers: back off and retry
