@@ -348,3 +348,44 @@ def test_daily_quota_says_when_genie_is_back():
     assert reopens_at(datetime(2026, 12, 23, 3, 30, tzinfo=UTC)) == "today at 1:30 PM"
     # US summer time moves it to 12:30 PM in India.
     assert reopens_at(datetime(2026, 7, 1, 3, 0, tzinfo=UTC)) == "today at 12:30 PM"
+
+
+def test_cut_off_reply_is_asked_again(client):
+    """Live chat once showed just "Ah, I see! However, your profile" and stopped."""
+    from app.agent.genie import CUT_OFF_NUDGE
+
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    full = "Your profile is vegetarian, so chicken is off the menu. Want paneer tikka instead?"
+    llm = FakeLLM(["Ah, I see! However, your profile", full])
+    events = turn(token, "i want to eat chicken", llm)
+    done = next(e for e in events if e["type"] == "done")
+    assert done["reply"] == full
+    assert any(e["type"] == "text_reset" for e in events)
+    assert llm.seen[1][-1] == {"role": "system", "content": CUT_OFF_NUDGE}
+
+
+def test_reply_that_narrates_reasoning_is_asked_again(client):
+    from app.agent.genie import THINKING_NUDGE
+
+    token = eval_token(client, diet="veg", allergens=[], city="Bengaluru")
+    leaked = "The user profile indicates a strict veg diet. I will inform them. Chicken isn't available!"
+    clean = "Chicken isn't available on your veg profile. Shall I find you a paneer dish?"
+    llm = FakeLLM([leaked, clean])
+    done = next(e for e in turn(token, "i want to eat chicken", llm) if e["type"] == "done")
+    assert done["reply"] == clean
+    assert llm.seen[1][-1]["content"] == THINKING_NUDGE
+
+
+def test_finished_replies_are_not_retried():
+    from app.agent.genie import _retry_nudge
+
+    for ok in [
+        "Want paneer tikka instead?",
+        "Added 2 x Veg Biryani. Total: Rs 440",
+        "Order placed! 🎉",
+        "Here you go:\n- Paneer Tikka (Rs 220)",
+        "Your order is on its way 🛵",
+    ]:
+        assert _retry_nudge(ok, "stop") is None, ok
+    assert _retry_nudge("Here are three options for", "stop") is not None
+    assert _retry_nudge("All set.", "length") is not None

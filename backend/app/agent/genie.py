@@ -29,6 +29,11 @@ STEP_LIMIT_NUDGE = (
     "or one short question if you need more information."
 )
 MALFORMED_NUDGE = "Your last message was empty or malformed. Reply to the user in plain sentences, or call a tool."
+CUT_OFF_NUDGE = "Your last reply stopped mid-sentence. Write the whole reply to the user again, complete."
+THINKING_NUDGE = (
+    "Your last message showed your private reasoning about 'the user'. Write only the reply itself, "
+    "speaking to the user directly as 'you'."
+)
 HISTORY_LIMIT = 40  # messages kept in the model's context
 TOOL_TEXT_LIMIT = 6000  # characters of one tool result shown to the model
 
@@ -67,7 +72,8 @@ How to work:
 10. "My usual" / "same as last time" / "the usual from X": use the usual orders above (re-add by dish id,
    same quantities, only dishes still allowed), then preview as always. When the user is vague and has a
    usual, your one clarifying question may suggest it ("Your usual from X?").
-11. Be brief and friendly. Reply in the language the user writes in: English gets English; use Hinglish only if the user writes Hinglish. Use Rs for prices. Don't invent dishes, prices or ETAs: only use tool results."""
+11. Be brief and friendly. Reply in the language the user writes in: English gets English; use Hinglish only if the user writes Hinglish. Use Rs for prices. Don't invent dishes, prices or ETAs: only use tool results.
+12. Speak to the user directly as "you". Never write your plan or reasoning ("The user wants...", "I will check...") in the reply: only the reply itself."""
 
 
 def _now_ist() -> str:
@@ -160,7 +166,7 @@ def _trim(messages: list[dict]) -> list[dict]:
 
 
 async def _stream_completion(client, config: LLMConfig, messages: list[dict], tools: list[dict]):
-    """Yield ("text", delta) while streaming, then ("final", text, tool_calls, usage)."""
+    """Yield ("text", delta) while streaming, then ("final", text, tool_calls, usage, finish_reason)."""
     kwargs: dict = {"model": config.model, "messages": messages, "temperature": 0.2, "stream": True}
     if tools:  # an empty list means "answer in words now" (see the step limit in run_turn)
         kwargs["tools"] = tools
@@ -174,11 +180,13 @@ async def _stream_completion(client, config: LLMConfig, messages: list[dict], to
     by_id: dict[str, dict] = {}
     by_index: dict[int, dict] = {}
     usage = None
+    finish = None
     async for chunk in stream:
         if getattr(chunk, "usage", None):
             usage = chunk.usage
         if not chunk.choices:
             continue
+        finish = getattr(chunk.choices[0], "finish_reason", None) or finish
         delta = chunk.choices[0].delta
         if delta.content:
             text.append(delta.content)
@@ -202,12 +210,38 @@ async def _stream_completion(client, config: LLMConfig, messages: list[dict], to
             extra = _extra_content(tc)
             if extra:
                 call["extra_content"] = extra
-    yield ("final", "".join(text), calls, usage)
+    yield ("final", "".join(text), calls, usage, finish)
 
 
 def _is_real_reply(text: str) -> bool:
     """A user-facing reply has words in it. Fragments like "]}" or "" don't."""
     return bool(re.search(r"[^\W\d_]{2,}", text or ""))
+
+
+def _looks_cut_off(text: str, finish: str | None) -> bool:
+    """The provider stopped early: out of tokens, or the text ends mid-sentence
+    ("However, your profile") instead of with punctuation, a number or an emoji."""
+    if finish == "length":
+        return True
+    end = (text or "").rstrip()[-1:]
+    return end.isalpha() and end.isascii()
+
+
+def _shows_reasoning(text: str) -> bool:
+    """The model narrated its plan ("The user profile indicates... I will inform them")
+    instead of talking to the user."""
+    return bool(re.search(r"\bthe user(?:'s)?\b", text or "", re.IGNORECASE))
+
+
+def _retry_nudge(text: str, finish: str | None) -> str | None:
+    """Why a final text reply should be asked for again, as a note to the model, or None if it's fine."""
+    if not _is_real_reply(text):
+        return MALFORMED_NUDGE
+    if _shows_reasoning(text):
+        return THINKING_NUDGE
+    if _looks_cut_off(text, finish):
+        return CUT_OFF_NUDGE
+    return None
 
 
 def _extra_content(tool_call) -> dict | None:
@@ -282,7 +316,7 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                 yield {"type": "text", "delta": part[1]}
             else:
                 final = part
-        _, text, calls, usage = final
+        _, text, calls, usage, finish = final
         if usage:
             tokens_in += usage.prompt_tokens or 0
             tokens_out += usage.completion_tokens or 0
@@ -301,11 +335,13 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                 }
                 for c in calls
             ]
-        if not calls and not _is_real_reply(text) and not retried_malformed:
-            # Eval #35: the model once ended a turn with just "]}". Retry once instead of
-            # showing junk, and tell the UI to drop what it streamed.
+        problem = None if calls or retried_malformed else _retry_nudge(text, finish)
+        if problem:
+            # Eval #35: the model once ended a turn with just "]}". Live use also showed replies
+            # cut off mid-sentence and replies that narrate "the user ..." reasoning. Retry once
+            # instead of showing that, and tell the UI to drop what it streamed.
             retried_malformed = True
-            nudge = [{"role": "system", "content": MALFORMED_NUDGE}]
+            nudge = [{"role": "system", "content": problem}]
             yield {"type": "text_reset"}
             continue
         history.append(assistant)
