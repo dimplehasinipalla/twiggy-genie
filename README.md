@@ -10,7 +10,9 @@ Three pieces in one FastAPI service:
 2. **Twiggy MCP server**: remote Streamable HTTP at **`/mcp`** with a bearer token per user, exposing `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order` (plus `get_profile`, `update_cart_item` and `clear_cart`).
 3. **Genie**: a web chat agent on the same MCP tools. It streams replies, shows every tool call, keeps a live cart panel, and pushes live order tracking.
 
-**Live:** `https://<your-railway-domain>` (the web app is at `/`, the MCP server at `/mcp`, API docs at `/docs`)
+**Live:** https://twiggy-genie-sczc.onrender.com: the web app is at `/`, the MCP server at [`/mcp`](https://twiggy-genie-sczc.onrender.com/mcp), and the API docs at [`/docs`](https://twiggy-genie-sczc.onrender.com/docs).
+
+> Hosted on Render's free plan. If the first request is slow (up to about 50 s), the instance was waking up; a keep-alive ping runs every 10 minutes.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-offs.
 
@@ -43,7 +45,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-off
 `POST /api/eval/token` creates a **fresh user** with the given profile and returns a bearer token for it:
 
 ```bash
-curl -X POST https://<host>/api/eval/token \
+curl -X POST https://twiggy-genie-sczc.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 # -> {"token": "tg_..."}
@@ -58,11 +60,11 @@ Send it as `Authorization: Bearer <token>` to `/mcp` and to every `/api` route. 
 
 ## Connect an MCP client
 
-**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, then choose Transport **Streamable HTTP**, URL `https://<host>/mcp`, and add the header `Authorization: Bearer tg_...`.
+**MCP Inspector:** run `npx @modelcontextprotocol/inspector`, then choose Transport **Streamable HTTP**, URL `https://twiggy-genie-sczc.onrender.com/mcp`, and add the header `Authorization: Bearer tg_...`.
 
 **Cursor** (`~/.cursor/mcp.json`):
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://<host>/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-sczc.onrender.com/mcp", "headers": { "Authorization": "Bearer tg_..." } } } }
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`, through `mcp-remote`):
@@ -71,14 +73,14 @@ Send it as `Authorization: Bearer <token>` to `/mcp` and to every `/api` route. 
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["mcp-remote", "https://<host>/mcp", "--header", "Authorization:Bearer ${TWIGGY_TOKEN}"],
+      "args": ["mcp-remote", "https://twiggy-genie-sczc.onrender.com/mcp", "--header", "Authorization:Bearer ${TWIGGY_TOKEN}"],
       "env": { "TWIGGY_TOKEN": "tg_..." }
     }
   }
 }
 ```
 
-**Script:** `python scripts/mcp_smoke.py https://<host>` walks through every tool with the official MCP client.
+**Script:** `python scripts/mcp_smoke.py https://twiggy-genie-sczc.onrender.com` walks through every tool with the official MCP client.
 
 ### The ordering flow over MCP
 
@@ -133,7 +135,7 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 **Render (free):**
 1. Go to **New → Blueprint** and pick this repo. [`render.yaml`](render.yaml) configures it.
 2. Enter `DATABASE_URL` and `LLM_API_KEY` when asked.
-3. Free instances sleep after 15 idle minutes. To prevent that, set the repo variable `LIVE_URL`; the [`keepalive`](.github/workflows/keepalive.yml) workflow then pings `/health` every 10 minutes. You can also use an external pinger such as cron-job.org.
+3. Free instances sleep after 15 idle minutes. To prevent that, the [`keepalive`](.github/workflows/keepalive.yml) workflow pings `/health` every 10 minutes (set the repo variable `LIVE_URL` to point it elsewhere). You can also use an external pinger such as cron-job.org.
 
 ## Security notes
 

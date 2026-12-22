@@ -9,7 +9,7 @@ flowchart LR
         EXT["Claude Desktop / Cursor /<br/>MCP Inspector / hidden tests"]
     end
 
-    subgraph Backend["FastAPI app (one Railway service)"]
+    subgraph Backend["FastAPI app (one Render web service)"]
         REST["REST API<br/>/api/auth, /api/me, /api/restaurants,<br/>/api/cart, /api/orders, /api/eval/token"]
         MCP["MCP server<br/>/mcp (Streamable HTTP)<br/>bearer auth"]
         GENIE["Genie agent<br/>/api/chat (SSE)<br/>OrderGate"]
