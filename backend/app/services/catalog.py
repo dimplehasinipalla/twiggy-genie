@@ -88,6 +88,23 @@ def _tokens(query: str | None) -> list[str]:
     return [t for t in (query or "").lower().split() if t]
 
 
+# Words that describe the diet or the meal, not a dish: "a light jain lunch". The diet is
+# already enforced from the profile, so if no name in the city contains such a word, it must
+# not narrow the search (otherwise "jain lunch" finds nothing for a Jain user). A word that
+# is in names, like "veg" (Veg Biryani) or "food" (Street Food), is kept.
+DESCRIPTIVE_WORDS = frozenset({
+    "jain", "vegetarian", "veggie", "eggetarian", "nonveg", "non-veg", "meal", "meals", "lunch",
+    "dinner", "breakfast", "brunch", "snack", "snacks", "light", "something", "dish", "dishes",
+})
+
+
+def _meaningful(tokens: list[str], restaurants: list) -> list[str]:
+    def in_names(t: str) -> bool:
+        return any(t in f"{r.name} {r.cuisine} {d.name}".lower() for r in restaurants for d in r.dishes)
+
+    return [t for t in tokens if t not in DESCRIPTIVE_WORDS or in_names(t)]
+
+
 def _matches(tokens: list[str], haystack: str) -> bool:
     # Every word must appear; also accept a plural typed for a singular ("dosas" -> "dosa").
     return all(t in haystack or (t.endswith("s") and t[:-1] in haystack) for t in tokens)
@@ -109,7 +126,8 @@ def search_restaurants(
     limit: int = 10,
 ) -> SearchResult:
     restaurants = [r for r in _catalog(db).values() if r.city == user.city]
-    tokens = _tokens(query)
+    tokens = _meaningful(_tokens(query), restaurants)
+    query = " ".join(tokens) or None
     results: list[RestaurantMatch] = []
 
     for r in restaurants:

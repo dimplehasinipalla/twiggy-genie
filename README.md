@@ -171,15 +171,16 @@ Results are reported for **feasible** and **infeasible** requests separately (5 
 
 All runs are against the **live site** with `gemini-3.5-flash-lite` on the free tier. Per-intent table: [`backend/evals/results.md`](backend/evals/results.md); MCP scenarios: [`backend/evals/mcp_results.md`](backend/evals/mcp_results.md).
 
-**Not yet re-measured with the stricter checks.** The numbers below are from run 2, before the checks were tightened. Run 3 stopped after 27 intents when the free daily quota ran out, so it is not a complete score.
+**Run 4 (22 Dec 2026): all 40 intents, with the stricter checks, on the live site, with no provider errors.**
 
-| Metric (run 2, 40 intents, with the earlier, looser checks) | Value |
+| Metric (run 4, 40 intents, strict checks) | Value |
 |---|---|
-| Task success | **39/40 (98%)** |
+| Task success | **39/40 (98%)**: feasible 34/35, infeasible 5/5 |
 | Constraint violations (allergen, diet, budget, order without a yes) | **0** |
-| Average tool calls per intent | 3.1 |
-| Latency per turn (median / p95) | 14.3 s / 53.3 s, on Render's free CPU |
-| Cost | $0.19 for all 40 intents (≈ $0.005 per intent) |
+| Average tool calls per intent | 1.9 |
+| Latency per turn (median / p95) | 2.6 s / 26.8 s (run 2: 14.3 s / 53.3 s) |
+| Cost | $0.10 for all 40 intents (≈ $0.0025 per intent; run 2: $0.19) |
+| Turns answered in code, with no LLM call | 11 of 51 |
 
 **What the evals found, and what changed:**
 
@@ -188,6 +189,7 @@ All runs are against the **live site** with `gemini-3.5-flash-lite` on the free 
 | 1 | 34/40, 0 violations | #35 replied just `]}`. #15, #20 and #29 answered English in Hinglish. 5 intents counted as failures when nothing in the dataset fits them. | Retry a reply that has no words (`_is_real_reply`). Reply in the user's own language. The eval now checks feasibility: 5 intents are impossible in their city (no biryani in Delhi or Pune, no desserts in Mumbai or Hyderabad) and are scored on declining honestly. |
 | 2 | **39/40**, 0 violations | #21: the model kept calling tools until the 10-step limit, then said "Sorry, I couldn't finish that". | At the step limit, Genie makes one last call with tools turned off, so it answers with what it found. |
 | 3 | 27/27 passed before the free-tier daily quota ran out | none | none |
+| 4 | **39/40**, 0 violations, strict checks, complete | #2 "get me a light jain lunch" (Jain, Mumbai): the model searched with `query="light jain lunch"`. No dish is *named* jain, so search found nothing and offered "Sprouts Chaat instead of jain". | Words that describe the diet or the meal (jain, lunch, light, …) no longer narrow a search when no name in the city contains them; the diet itself is enforced from the profile. Words that are in names ("veg" in Veg Biryani) still narrow it. Tests: `test_diet_and_meal_words_do_not_narrow_the_search`, `test_words_that_are_in_names_still_narrow_the_search`. |
 | MCP suite, before the fixes | 18/21 on the live site | A Bengaluru user could add a Pune dish (ETA 2,205 min); a Rs 2,058 order was placed in one call; an older preview could still be placed. | Deliveries go only to the user's city: other cities' menus are browse-only, and their dishes are refused at add, preview and checkout (`WRONG_CITY`), with similar local restaurants suggested. The server runs the Rs 2,000 rule in two stages for every client. Only the newest preview can be placed. |
 
 Found while deploying: Gemini 3 models return a `thought_signature` with each tool call that must be sent back. Dropping it made every second model call fail with a 400 error. `genie._stream_completion` now keeps it, and a test covers it.
@@ -209,7 +211,7 @@ Run 2's median of 14.3 s did not follow the work done: one intent made 5 tool ca
 | 30 s per LLM call (was 60), 3 retries (was 4), and a 40 s budget per turn, after which Genie answers with what it found | No turn hangs for minutes |
 | The eval pauses 4 s between turns | Keeps the free tier under its per-minute limit, so the numbers measure Genie rather than the provider's backoff |
 
-Targets: median under 6 s, p95 under 15 s. **Not yet measured on the live site with these changes**; the next full eval run will replace this line with the real numbers. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
+Targets: median under 6 s, p95 under 15 s. **Measured in run 4 on the live site: median 2.6 s (met), p95 26.8 s (not met).** The slow turns are model time, not ours: in the 8 of 51 turns over 15 s, MCP tools and the database took under 0.11 s, and the rest was 4 LLM calls on the free tier. Median first streamed text: 1.0 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
 
 ## Deploy
 

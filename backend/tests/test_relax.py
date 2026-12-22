@@ -122,3 +122,27 @@ def test_genie_cannot_add_a_relaxed_dish_before_the_user_chooses(client):
     second = turn(token, f"Option 1: {options[0]['dish_name']}", llm, first[0]["session_id"])
     assert results(second, "add_to_cart")[0]["ok"]  # the user chose: now it may be added
     assert results(second, "preview_order")[0]["ok"]
+
+
+def test_diet_and_meal_words_do_not_narrow_the_search(client):
+    """Eval #2, 'get me a light jain lunch' (Mumbai): no dish is *named* jain, so the word must not
+    turn a normal request into 'no exact match'. The Jain rule itself comes from the profile."""
+    token = eval_token(client, diet="jain", allergens=[], city="Mumbai")
+    found = search(client, token, query="light jain lunch")
+    assert found["count"] > 0 and not found["alternatives"]
+    with SessionLocal() as db:
+        user = user_from_token(db, token)
+        for r in found["restaurants"]:
+            for d in r["matching_dishes"]:
+                assert not dish_violations(user, db.get(Dish, d["id"]))  # still Jain-safe
+
+
+def test_words_that_are_in_names_still_narrow_the_search(client):
+    """'veg' is part of real dish names (Veg Biryani), so it keeps narrowing; a real dish that
+    doesn't exist in the city still finds nothing."""
+    token = eval_token(client, diet="nonveg", allergens=[], city="Hyderabad")
+    found = search(client, token, query="veg biryani")
+    names = [d["name"].lower() for r in found["restaurants"] for d in r["matching_dishes"]]
+    assert names and all("veg" in n and "biryani" in n for n in names)
+    # A real dish word that no menu has still finds nothing; only the meal word is ignored.
+    assert search(client, token, query="sushi lunch")["count"] == 0
