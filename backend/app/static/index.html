@@ -7,11 +7,26 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <!-- Floating food in the background, drawn by app.js (decorative only) -->
+  <div id="food-sky" class="food-sky" aria-hidden="true"></div>
+
   <!-- Sign-in screen -->
   <section id="auth" class="auth hidden">
+    <div class="hero">
+      <div class="logo-badge" aria-hidden="true">🧞</div>
+      <h1 class="hero-title">Hungry?<br>Just ask <span>Genie.</span></h1>
+      <p class="hero-sub">Tell Genie what you feel like eating, in English or Hinglish, by typing or talking. It finds it, checks it against your diet and allergies, and orders only when you say yes.</p>
+      <ul class="hero-points">
+        <li><span>🥜</span> Allergy-safe, checked in code</li>
+        <li><span>✋</span> Never orders without your yes</li>
+        <li><span>🛵</span> Live order tracking</li>
+        <li><span>🎙️</span> Order by voice</li>
+      </ul>
+    </div>
+
     <div class="auth-card">
-      <h1>Twiggy <span class="accent">Genie</span></h1>
-      <p class="muted">Order food by chatting. Genie respects your diet and allergies, and never orders without your yes.</p>
+      <h2 class="card-title">Twiggy <span class="accent">Genie</span></h2>
+      <p class="muted">Pick a profile and start ordering.</p>
 
       <div class="tabs">
         <button class="tab active" data-tab="demo">Try a demo profile</button>

@@ -302,9 +302,41 @@ function setupVoice() {
   mic.addEventListener("click", () => { mic.classList.add("listening"); rec.start(); });
 }
 
+// ---------- food theme (decorative, drawn with emoji: no image downloads) ----------
+const FOODS = ["🍛", "🍕", "🍜", "🥗", "🍩", "🌮", "🍔", "🥟", "🍢", "🧁", "🍲", "🥘", "🍦", "🥭", "🌶️", "🫓", "🍤", "🥞"];
+
+function drawFoodSky() {
+  const sky = $("#food-sky");
+  if (!sky || sky.childElementCount) return;
+  const count = window.innerWidth < 700 ? 12 : 22;
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement("span");
+    s.textContent = FOODS[i % FOODS.length];
+    const size = 28 + Math.random() * 46;
+    s.style.left = `${Math.random() * 96}%`;
+    s.style.fontSize = `${size}px`;
+    s.style.animationDuration = `${14 + Math.random() * 16}s`;
+    s.style.animationDelay = `${-Math.random() * 30}s`;  // start mid-flight, so the sky is full at once
+    s.style.setProperty("--o", (0.55 + Math.random() * 0.4).toFixed(2));
+    s.style.setProperty("--spin", `${Math.random() > 0.5 ? "" : "-"}${90 + Math.round(Math.random() * 270)}deg`);
+    sky.appendChild(s);
+  }
+}
+
+function setFoodPattern() {
+  // A faint tile of food emoji behind the chat, as an inline SVG.
+  const items = [["🍕", 20, 44], ["🥗", 120, 30], ["🍜", 70, 110], ["🧁", 170, 130], ["🌮", 18, 180], ["🍛", 120, 200]];
+  const text = items.map(([e, x, y]) => `<text x="${x}" y="${y}" font-size="30" opacity=".10">${e}</text>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220">${text}</svg>`;
+  document.documentElement.style.setProperty("--food-pattern", `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+}
+
 // ---------- start ----------
 async function boot() {
+  drawFoodSky();
+  setFoodPattern();
   if (!state.token) {
+    document.body.classList.remove("in-app");
     $("#auth").classList.remove("hidden");
     $("#app").classList.add("hidden");
     return;
@@ -318,6 +350,7 @@ async function boot() {
   }
   $("#auth").classList.add("hidden");
   $("#app").classList.remove("hidden");
+  document.body.classList.add("in-app");
   const u = state.user;
   $("#profile-line").textContent =
     `${u.city} · ${DIETS[u.diet] || u.diet} · allergies: ${u.allergens.length ? u.allergens.join(", ") : "none"} · budget ${rupees(u.default_budget)}`;
