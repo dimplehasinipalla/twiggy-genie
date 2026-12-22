@@ -389,3 +389,198 @@ def test_finished_replies_are_not_retried():
         assert _retry_nudge(ok, "stop") is None, ok
     assert _retry_nudge("Here are three options for", "stop") is not None
     assert _retry_nudge("All set.", "length") is not None
+
+
+# --- Strict consent (review feedback) ---------------------------------------------------
+
+REVIEW_CASES = [
+    # (what the user says after seeing a preview, is it consent to place the order?)
+    ("Yes", True),
+    ("Yes, make it two", False),
+    ("Okay, remove the dessert", False),
+    ("Sure, show me cheaper options", False),
+    ("Perfect, what is the delivery time?", False),
+    ("Yes, add a coke", False),
+    ("Haan, quantity do kar do", False),
+]
+
+
+def test_review_cases_only_a_plain_yes_is_consent():
+    for message, consent in REVIEW_CASES:
+        assert is_affirmative(message) is consent, message
+
+
+def test_strict_affirmative_examples():
+    for yes in [
+        "yes",
+        "Yes!",
+        "YES PLEASE",
+        "yes, place it",
+        "ok go ahead",
+        "Okay 👍",
+        "sure thanks",
+        "confirm",
+        "haan",
+        "haan ji",
+        "Haan, order kar do",
+        "theek hai",
+        "हाँ",
+        "जी हाँ, ऑर्डर कर दो",
+        "that's right",
+        "yep, do it please",
+    ]:
+        assert is_affirmative(yes), yes
+    for no in [
+        "",
+        "no",
+        "nope",
+        "yes but make it two",
+        "wait",
+        "ok wait",
+        "maybe",
+        "yes?",
+        "ok, and a coke",
+        "yes 2",
+        "yes, deliver at 8 pm",
+        "haan par paneer wala",
+        "nahi",
+        "cancel it",
+        "yes no",
+        "sure, which is cheaper",
+        "ok remove naan",
+        "yes the second one",
+    ]:
+        assert not is_affirmative(no), no
+
+
+def _preview_then(token, reply, steps_after):
+    """Turn 1: add a dosa and preview. Turn 2: the user's reply, with the model's scripted steps."""
+    llm = FakeLLM(
+        [[("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})], "1 x Masala Dosa, Rs 343. Place it?"]
+        + steps_after
+    )
+    sid = turn(token, "a masala dosa", llm)[0]["session_id"]
+    return turn(token, reply, llm, sid), llm, sid
+
+
+def test_review_cases_never_place_an_order_even_if_the_model_tries(client):
+    """For every non-consent reply, a model that jumps straight to place_order is blocked."""
+    for message, consent in REVIEW_CASES:
+        if consent:
+            continue
+        token = eval_token(client, diet="nonveg")
+        events, _, _ = _preview_then(token, message, [[("place_order", {"confirmation_id": "{cid}"})], "Okay."])
+        assert not results(events, "place_order")[0]["ok"], message
+        assert orders_of(token) == 0, message
+
+
+def test_cart_change_then_yes_needs_a_new_preview(client):
+    """'Yes, make it two': the change voids the old preview; the next plain 'yes' to the
+    *old* preview can't place the order, only a yes to the new preview can."""
+    token = eval_token(client, diet="nonveg")
+    events, llm, sid = _preview_then(
+        token,
+        "Yes, make it two",
+        [
+            [("update_cart_item", {"dish_id": "D0001", "quantity": 2})],
+            [("place_order", {"confirmation_id": "{cid}"})],  # model tries to reuse the old preview
+            "Updated to 2. Shall I preview it?",
+        ],
+    )
+    assert results(events, "update_cart_item")[0]["ok"]
+    assert not results(events, "place_order")[0]["ok"]
+    assert orders_of(token) == 0
+
+    llm.steps += [[("place_order", {"confirmation_id": "{cid}"})], "Hmm."]
+    stale = turn(token, "yes", llm, sid)  # yes, but no preview of the changed cart was shown
+    assert not results(stale, "place_order")[0]["ok"]
+    assert orders_of(token) == 0
+
+    llm.steps += [[("preview_order", {})], "2 x Masala Dosa, Rs 686. Place it?"]
+    turn(token, "show me the new total", llm, sid)
+    llm.steps += [[("place_order", {"confirmation_id": "{cid}"})], "Placed!"]
+    placed = turn(token, "Yes", llm, sid)
+    assert results(placed, "place_order")[0]["ok"]
+    assert orders_of(token) == 1
+
+
+# --- Duplicate orders ---------------------------------------------------------------------
+
+
+def _race_setup(tmp_path):
+    """A file database (real concurrent connections, unlike the shared in-memory one) with one
+    user whose cart holds a dosa."""
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db import Base, make_engine
+    from app.seed import seed
+    from app.services.cart import add_to_cart
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'race.db'}")
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    with Session() as db:
+        seed(db)
+        user = User(email="race@example.com", city="Bengaluru", lat=12.97, lng=77.59, diet="nonveg", allergens=[])
+        db.add(user)
+        db.commit()
+        add_to_cart(db, user, "D0001")
+        return engine, Session, user.id
+
+
+def test_simultaneous_yeses_place_exactly_one_order(tmp_path):
+    import threading
+
+    from app.errors import DomainError
+    from app.services.orders import place_order, preview_order
+
+    engine, Session, user_id = _race_setup(tmp_path)
+    with Session() as db:
+        cid = preview_order(db, db.get(User, user_id)).confirmation_id
+
+    start = threading.Barrier(6)
+    outcomes: list[str] = []
+
+    def confirm():
+        with Session() as db:
+            start.wait()
+            try:
+                place_order(db, db.get(User, user_id), cid)
+                outcomes.append("placed")
+            except DomainError as e:
+                outcomes.append(e.code)
+
+    threads = [threading.Thread(target=confirm) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert outcomes.count("placed") == 1, outcomes
+    assert set(outcomes) <= {"placed", "CONFIRMATION_USED", "CART_CHANGED"}, outcomes
+    with Session() as db:
+        assert db.query(Order).filter(Order.user_id == user_id).count() == 1
+    engine.dispose()
+
+
+def test_only_the_newest_preview_can_be_placed(tmp_path):
+    from app.errors import DomainError
+    from app.services.orders import place_order, preview_order
+
+    engine, Session, user_id = _race_setup(tmp_path)
+    with Session() as db:
+        user = db.get(User, user_id)
+        old = preview_order(db, user).confirmation_id
+        new = preview_order(db, user).confirmation_id
+        try:
+            place_order(db, user, old)
+            raise AssertionError("an older preview was accepted")
+        except DomainError as e:
+            assert e.code == "CONFIRMATION_SUPERSEDED"
+        assert place_order(db, user, new).status == "PLACED"
+        try:
+            place_order(db, user, new)
+            raise AssertionError("the same confirmation placed twice")
+        except DomainError as e:
+            assert e.code == "CONFIRMATION_USED"
+    engine.dispose()

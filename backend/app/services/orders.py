@@ -9,8 +9,16 @@ So place_order cannot succeed without a confirmation id that:
   * preview_order issued to this same user,
   * has not expired (CONFIRMATION_TTL_MINUTES),
   * has not been used before,
-  * still matches the cart exactly (same dishes, quantities and prices).
+  * still matches the cart exactly (same dishes, quantities and prices),
+  * is the user's newest preview (an older preview of the same cart can't be used).
 Above Rs 2,000 it additionally needs confirm_high_value=true.
+
+Duplicate orders: two "yes" requests arriving at the same moment both pass the checks
+above before either has written anything. So the confirmation is *claimed* with one
+conditional UPDATE (... WHERE used_at IS NULL): the database lets exactly one request
+change that row, and the other gets CONFIRMATION_USED. Postgres also locks the user's row
+first, so a user's placements run one after another. orders.confirmation_id is UNIQUE as
+a last line of defence.
 """
 
 import math
@@ -18,7 +26,8 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.commerce_schemas import CartLine, OrderList, OrderOut, PreviewResult, TimelineStep
@@ -73,18 +82,37 @@ def preview_order(db: Session, user: User) -> PreviewResult:
     )
 
 
+def _already_used() -> DomainError:
+    return DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order.", 409)
+
+
 def place_order(db: Session, user: User, confirmation_id: str, confirm_high_value: bool = False) -> OrderOut:
-    confirmation = db.get(OrderConfirmation, (confirmation_id or "").strip())
+    # One placement per user at a time (Postgres row lock; SQLite already runs writes one by one).
+    # A second, simultaneous "yes" waits here, then sees the confirmation already used.
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    confirmation = db.get(OrderConfirmation, (confirmation_id or "").strip(), populate_existing=True)
     # Someone else's confirmation id looks exactly like a wrong one: don't reveal that it exists.
     if confirmation is None or confirmation.user_id != user.id:
         raise DomainError(
             "CONFIRMATION_INVALID", "Unknown confirmation id. Call preview_order and show the preview first.", 403
         )
     if confirmation.used_at is not None:
-        raise DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order.", 409)
+        raise _already_used()
     if confirmation.expires_at <= utcnow():
         raise DomainError(
             "CONFIRMATION_EXPIRED", "The preview expired. Call preview_order again and re-confirm with the user.", 410
+        )
+
+    newer = db.scalar(
+        select(OrderConfirmation.id)
+        .where(OrderConfirmation.user_id == user.id, OrderConfirmation.created_at > confirmation.created_at)
+        .limit(1)
+    )
+    if newer:
+        raise DomainError(
+            "CONFIRMATION_SUPERSEDED",
+            "A newer preview replaced this one. Use the confirmation id from the latest preview_order.",
+            409,
         )
 
     lines = checkout_lines(db, user)  # re-check guardrails: the profile or the restaurant may have changed
@@ -123,10 +151,21 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
             for li in lines
         ],
     )
-    confirmation.used_at = utcnow()
+    claimed = db.execute(
+        update(OrderConfirmation)
+        .where(OrderConfirmation.id == confirmation.id, OrderConfirmation.used_at.is_(None))
+        .values(used_at=utcnow())
+    ).rowcount
+    if claimed != 1:  # a simultaneous request placed this order first
+        db.rollback()
+        raise _already_used()
     db.add(order)
     db.execute(delete(CartItem).where(CartItem.user_id == user.id))
-    db.commit()  # one transaction: order created, confirmation spent, cart emptied
+    try:
+        db.commit()  # one transaction: order created, confirmation spent, cart emptied
+    except IntegrityError:  # UNIQUE(confirmation_id): the same order can never be stored twice
+        db.rollback()
+        raise _already_used() from None
     return order_out(db, order, message=f"Order {order.id} placed. Track it with track_order.")
 
 

@@ -16,20 +16,138 @@ error explaining what to do instead (show the preview, or ask again).
 import re
 from dataclasses import dataclass, field
 
-_YES = re.compile(
-    r"^\s*(yes|yeah|yep|yup|ya|haan|ha|han|ji|confirm(ed)?|place (it|the order)|order it|go ahead|do it|"
-    r"sure|ok(ay)?|sounds good|perfect|correct|that'?s (right|fine|correct))\b",
-    re.IGNORECASE,
-)
-_NO = re.compile(r"\b(no|nope|nahi|nah|don'?t|do not|cancel|wait|stop|change|instead|but)\b", re.IGNORECASE)
+# Consent must be the *whole* message. "Yes", "haan ji", "ok, go ahead please" are consent;
+# "Yes, make it two", "Okay, remove the dessert", "Sure, show me cheaper options" and
+# "Perfect, what is the delivery time?" are not: they start like a yes but ask for something else.
+_CONSENT_PHRASES = [
+    # English
+    "yes",
+    "yeah",
+    "yep",
+    "yup",
+    "ya",
+    "yea",
+    "yess",
+    "yesss",
+    "ok",
+    "okay",
+    "okk",
+    "okey",
+    "k",
+    "sure",
+    "confirm",
+    "confirmed",
+    "i confirm",
+    "go ahead",
+    "do it",
+    "proceed",
+    "place it",
+    "place the order",
+    "place my order",
+    "place order",
+    "order it",
+    "book it",
+    "sounds good",
+    "looks good",
+    "perfect",
+    "correct",
+    "right",
+    "thats right",
+    "thats correct",
+    "thats fine",
+    "fine",
+    "done",
+    "lets go",
+    "go for it",
+    "absolutely",
+    "definitely",
+    "of course",
+    # Hinglish (roman script)
+    "haan",
+    "han",
+    "haa",
+    "ha",
+    "hanji",
+    "haanji",
+    "ji",
+    "ji haan",
+    "theek hai",
+    "thik hai",
+    "thik h",
+    "kar do",
+    "kardo",
+    "karo",
+    "order kar do",
+    "order karo",
+    "chalega",
+    "chalo",
+    "bilkul",
+    "pakka",
+    # Hindi (Devanagari, e.g. from voice input)
+    "हाँ",
+    "हां",
+    "हा",
+    "जी",
+    "जी हाँ",
+    "जी हां",
+    "ठीक है",
+    "कर दो",
+    "करो",
+    "ऑर्डर कर दो",
+    "बिल्कुल",
+]
+# Words that may surround a yes without changing its meaning.
+_FILLER = {
+    "please",
+    "pls",
+    "plz",
+    "thanks",
+    "thank",
+    "you",
+    "thankyou",
+    "ty",
+    "sir",
+    "bhai",
+    "genie",
+    "so",
+    "then",
+    "now",
+    "just",
+    "yes",
+    "ji",
+    "na",
+    "abhi",
+    "please.",
+    "धन्यवाद",
+}
+
+_PHRASES = sorted((tuple(p.split()) for p in _CONSENT_PHRASES), key=len, reverse=True)
+_WORD = re.compile(r"[a-z0-9\u0900-\u097F]+")
 
 CART_CHANGING_TOOLS = {"add_to_cart", "update_cart_item", "clear_cart"}
 
 
 def is_affirmative(message: str) -> bool:
-    """A short, unambiguous yes. "yes but make it two" is not consent to order."""
-    text = message.strip()
-    return bool(_YES.search(text)) and not _NO.search(text) and len(text) <= 80
+    """True only when the whole message is a yes ("Yes!", "haan ji", "ok go ahead please").
+
+    Anything else in the message (a change, a question, a number) means it is not consent
+    to place the order: "Yes, make it two" asks for a change first, so it is not a yes.
+    """
+    text = (message or "").strip().lower().replace("’", "'").replace("'", "")
+    if not text or "?" in text or len(text) > 60:
+        return False
+    words = _WORD.findall(text)
+    i, said_yes = 0, False
+    while i < len(words):
+        phrase = next((p for p in _PHRASES if tuple(words[i : i + len(p)]) == p), None)
+        if phrase:
+            said_yes = True
+            i += len(phrase)
+        elif words[i] in _FILLER:
+            i += 1
+        else:
+            return False  # something other than a yes: a change, a question, a number...
+    return said_yes
 
 
 @dataclass
