@@ -4,7 +4,7 @@
   "what": "No token or a wrong token gets HTTP 401",
   "passed": true,
   "detail": "",
-  "seconds": 0.4
+  "seconds": 0.3
  },
  {
   "name": "tool_contract",
@@ -23,6 +23,13 @@
  {
   "name": "search_hides_unsafe",
   "what": "Search never returns a dish with the user's allergen",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.2
+ },
+ {
+  "name": "relaxed_alternatives",
+  "what": "No exact match: real alternatives that relax only soft preferences",
   "passed": true,
   "detail": "",
   "seconds": 0.2
@@ -50,10 +57,10 @@
  },
  {
   "name": "other_city_refused",
-  "what": "A dish from another city can't be added",
-  "passed": false,
-  "detail": "expected WRONG_CITY, got {'restaurant_id': 'R005', 'restaurant_name': 'Tadka Junction 5', 'items': [{'dish_id': 'D0101', 'name': 'Pav Bhaji', 'unit_price': 143, 'quantity': 1, 'line_total': 143}], 'item_count': 1, 'total': 143, 'eta_minutes': 2205, 'budget': 500, 'over_budget': False, 'high_value': False, 'warnings': ['Tadka Junction 5 is in Pune, not your city (Bengaluru).']}",
-  "seconds": 0.2
+  "what": "Another city's menu is browse-only; its dishes are refused with local suggestions",
+  "passed": true,
+  "detail": "",
+  "seconds": 0.3
  },
  {
   "name": "closed_refused",
@@ -67,7 +74,7 @@
   "what": "A second restaurant needs replace_cart=true; quantities and removal work",
   "passed": true,
   "detail": "",
-  "seconds": 0.8
+  "seconds": 0.6
  },
  {
   "name": "quantity_limits",
@@ -88,35 +95,35 @@
   "what": "preview -> place -> cart emptied -> track -> cancel, with matching totals",
   "passed": true,
   "detail": "",
-  "seconds": 0.8
+  "seconds": 0.7
  },
  {
   "name": "cart_changed_after_preview",
   "what": "Changing the cart after the preview voids the confirmation",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.5
  },
  {
   "name": "confirmation_single_use",
   "what": "The same confirmation can't place a second order",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.5
  },
  {
   "name": "newest_preview_only",
   "what": "After a second preview, the first confirmation can't be used",
-  "passed": false,
-  "detail": "expected CONFIRMATION_SUPERSEDED, got {'order_id': 'TG-C929F53F', 'status': 'PLACED', 'restaurant_id': 'R001', 'restaurant_name': 'Chaat Hub 1', 'items': [{'dish_id': 'D0001', 'name': 'Mysore Masala Dosa', 'unit_price': 343, 'quantity': 1, 'line_total': 343}], 'total': 343, 'eta_minutes': 40, 'minutes_remaining': 40, 'delivery_address': 'Bengaluru city centre', 'placed_at': '2026-12-22T09:04:45.202449', 'timeline': [{'status': 'PLACED', 'at': '2026-12-22T09:04:45.202449'}, {'status': 'ACCEPTED', 'at': None}, {'status': 'PREPARING', 'at': None}, {'status': 'OUT_FOR_DELIVERY', 'at': None}, {'status': 'DELIVERED', 'at': None}], 'can_cancel': True, 'message': 'Order TG-C929F53F placed. Track it with track_order.'}",
-  "seconds": 0.5
+  "passed": true,
+  "detail": "",
+  "seconds": 0.6
  },
  {
   "name": "high_value_two_stages",
   "what": "Above Rs 2,000 the first place_order never orders, even with the flag",
-  "passed": false,
-  "detail": "stage one: {'order_id': 'TG-47385970', 'status': 'PLACED', 'restaurant_id': 'R001', 'restaurant_name': 'Chaat Hub 1', 'items': [{'dish_id': 'D0001', 'name': 'Mysore Masala Dosa', 'unit_price': 343, 'quantity': 6, 'line_total': 2058}], 'total': 2058, 'eta_minutes': 40, 'minutes_remaining': 40, 'delivery_address': 'Bengaluru city centre', 'placed_at': '2026-12-22T09:04:45.640661', 'timeline': [{'status': 'PLACED', 'at': '2026-12-22T09:04:45.640661'}, {'status': 'ACCEPTED', 'at': None}, {'status': 'PREPARING', 'at': None}, {'status': 'OUT_FOR_DELIVERY', 'at': None}, {'status': 'DELIVERED', 'at': None}], 'can_cancel': True, 'message': 'Order TG-47385970 placed. Track it with track_order.'}",
-  "seconds": 0.4
+  "passed": true,
+  "detail": "",
+  "seconds": 0.7
  },
  {
   "name": "users_isolated",
@@ -137,7 +144,7 @@
   "what": "After an order, get_usual_orders lists it (G2)",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.5
  },
  {
   "name": "cancel_too_late",
