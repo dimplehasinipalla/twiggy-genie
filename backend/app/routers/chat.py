@@ -52,16 +52,20 @@ FAILED = "Sorry, something went wrong on our side. Please try that again."
 RESTING = "Genie is resting right now. You can still browse restaurants and order through the MCP tools."
 CLOSED = (
     "Genie has taken so many orders today that its kitchen is closed for now. "
-    "It opens again at {time} IST. Thanks for your patience!"
+    "It opens again {time} IST. Thanks for your patience!"
 )
 
 
 def reopens_at(now: datetime | None = None) -> str:
-    """When a provider's daily quota resets (midnight Pacific time), as Indian time, e.g. '1:30 PM'."""
-    pacific = (now or datetime.now(UTC)).astimezone(ZoneInfo("America/Los_Angeles"))
+    """When a provider's daily quota resets (midnight Pacific time), in Indian time,
+    e.g. 'today at 1:30 PM' or 'tomorrow at 1:30 PM'."""
+    now = now or datetime.now(UTC)
+    pacific = now.astimezone(ZoneInfo("America/Los_Angeles"))
     midnight = (pacific + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    ist = midnight.astimezone(ZoneInfo("Asia/Kolkata"))
-    return ist.strftime("%I:%M %p").lstrip("0")
+    india = ZoneInfo("Asia/Kolkata")
+    reset = midnight.astimezone(india)
+    day = "today" if reset.date() == now.astimezone(india).date() else "tomorrow"
+    return f"{day} at {reset.strftime('%I:%M %p').lstrip('0')}"
 
 
 def _is_daily_quota(e: Exception) -> bool:

@@ -338,5 +338,13 @@ def test_daily_quota_says_when_genie_is_back():
     event = friendly_error(daily)
     assert event["code"] == "closed" and f"{reopens_at()} IST" in event["message"]
     # Midnight Pacific is 1:30 PM in India in winter (PST) and 12:30 PM in summer (PDT).
-    assert reopens_at(datetime(2026, 12, 22, 7, 0, tzinfo=UTC)) == "1:30 PM"
-    assert reopens_at(datetime(2026, 7, 1, 3, 0, tzinfo=UTC)) == "12:30 PM"
+    # 12:30 PM in India, before the reset: back today.
+    assert reopens_at(datetime(2026, 12, 22, 7, 0, tzinfo=UTC)) == "today at 1:30 PM"
+    # 1:35 PM in India, just after the reset: the next one is tomorrow.
+    assert reopens_at(datetime(2026, 12, 22, 8, 5, tzinfo=UTC)) == "tomorrow at 1:30 PM"
+    # 10 PM in India: still tomorrow.
+    assert reopens_at(datetime(2026, 12, 22, 16, 30, tzinfo=UTC)) == "tomorrow at 1:30 PM"
+    # 9 AM in India the next morning: back today.
+    assert reopens_at(datetime(2026, 12, 23, 3, 30, tzinfo=UTC)) == "today at 1:30 PM"
+    # US summer time moves it to 12:30 PM in India.
+    assert reopens_at(datetime(2026, 7, 1, 3, 0, tzinfo=UTC)) == "today at 12:30 PM"
