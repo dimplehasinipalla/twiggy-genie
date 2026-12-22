@@ -122,6 +122,24 @@ class OrderConfirmation(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class HighValueAck(Base):
+    """Stage one of the Rs 2,000 rule, recorded by the server.
+
+    Above Rs 2,000 the first place_order call never places the order, whatever flags it
+    carries: it records this row and answers HIGH_VALUE_NEEDS_CONFIRMATION with the exact
+    total for the user to confirm again. Only a later call with confirm_high_value=true
+    places it. A separate table (not a column) so existing databases get it from create_all.
+    """
+
+    __tablename__ = "high_value_acks"
+
+    confirmation_id: Mapped[str] = mapped_column(
+        ForeignKey("order_confirmations.id", ondelete="CASCADE"), primary_key=True
+    )
+    total: Mapped[int] = mapped_column(Integer)  # the amount the user was asked to confirm again
+    acknowledged_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class Order(Base):
     __tablename__ = "orders"
 

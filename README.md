@@ -87,7 +87,7 @@ Send it as `Authorization: Bearer <token>` to `/mcp` and to every `/api` route. 
 1. `search_restaurants` / `get_menu`: only dishes that are safe for the user are offered; unsafe ones are marked `allowed: false` with a reason.
 2. `add_to_cart` (by dish id; it refuses allergens, diet breaks and closed restaurants).
 3. `preview_order` returns a `confirmation_id`. It's valid for 10 minutes, single-use, and tied to the exact cart.
-4. Show it to the user. After their yes, call `place_order(confirmation_id)`. Above Rs 2,000 you also need `confirm_high_value=true`, after asking the user again.
+4. Show it to the user. After their yes, call `place_order(confirmation_id)`. Above Rs 2,000 (exactly Rs 2,000 is fine with one yes) the server runs two stages: the first `place_order` call never places the order (even with `confirm_high_value=true`) and answers `HIGH_VALUE_NEEDS_CONFIRMATION` with the exact total. Show it, and after the user's second yes call `place_order` again with `confirm_high_value=true`.
 5. `track_order` / `cancel_order` (cancelling works only before PREPARING).
 
 ## Run locally
@@ -140,7 +140,7 @@ Run against the **live site** with `gemini-3.5-flash-lite` on the free tier. The
 
 Found while deploying: Gemini 3 models return a `thought_signature` with each tool call that must be sent back. Dropping it made every second model call fail with a 400 error. `genie._stream_completion` now keeps it, and a test covers it.
 
-The Rs 2,000 second confirmation is tested in code (`tests/test_genie.py`, `tests/test_commerce.py`). In the dataset, its only intent (#5) asks for paneer biryani in Pune, which doesn't exist.
+The Rs 2,000 second confirmation is tested in code (`tests/test_high_value.py`: Rs 1,999 / 2,000 / 2,001 / 5,000, expired, changed cart, repeated and another user's confirmation, plus the two stages over MCP; `tests/test_genie.py` for the chat). In the dataset, its only intent (#5) asks for paneer biryani in Pune, which doesn't exist.
 
 ## Deploy
 

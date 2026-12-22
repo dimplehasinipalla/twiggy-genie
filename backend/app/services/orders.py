@@ -11,7 +11,11 @@ So place_order cannot succeed without a confirmation id that:
   * has not been used before,
   * still matches the cart exactly (same dishes, quantities and prices),
   * is the user's newest preview (an older preview of the same cart can't be used).
-Above Rs 2,000 it additionally needs confirm_high_value=true.
+Above Rs 2,000 there are two server-side stages, so any MCP client (not only Genie) must
+ask the user twice: the first place_order call records a HighValueAck and refuses with
+HIGH_VALUE_NEEDS_CONFIRMATION and the exact total, even if it already sends
+confirm_high_value=true. Only a later call with confirm_high_value=true places the order.
+Exactly Rs 2,000 is not "above" and needs one confirmation.
 
 Duplicate orders: two "yes" requests arriving at the same moment both pass the checks
 above before either has written anything. So the confirmation is *claimed* with one
@@ -35,7 +39,7 @@ from app.db import utcnow
 from app.errors import DomainError, not_found
 from app.geo import eta_minutes, haversine_km
 from app.guardrails import HIGH_VALUE_LIMIT
-from app.models import CartItem, Order, OrderConfirmation, OrderItem, User
+from app.models import CartItem, HighValueAck, Order, OrderConfirmation, OrderItem, User
 from app.services.cart import cart_hash, cart_view, checkout_lines
 
 CONFIRMATION_TTL_MINUTES = int(os.getenv("CONFIRMATION_TTL_MINUTES", "10"))
@@ -82,6 +86,30 @@ def preview_order(db: Session, user: User) -> PreviewResult:
     )
 
 
+def _second_confirmation_stage(db: Session, confirmation: OrderConfirmation, confirm_high_value: bool) -> None:
+    """Above Rs 2,000: return only if the first stage was recorded by an earlier call and this
+    call carries confirm_high_value=true; otherwise record/repeat the request and refuse."""
+    total = confirmation.total
+    ack = db.get(HighValueAck, confirmation.id)
+    if ack is None:
+        db.add(HighValueAck(confirmation_id=confirmation.id, total=total, acknowledged_at=utcnow()))
+        db.commit()
+        raise DomainError(
+            "HIGH_VALUE_NEEDS_CONFIRMATION",
+            f"The total is Rs {total:,}, above Rs {HIGH_VALUE_LIMIT:,}, so this order needs a second confirmation. "
+            f"Show the user the exact total (Rs {total:,}) and ask them to confirm it again. Only after they say yes "
+            "again, call place_order with the same confirmation_id and confirm_high_value=true.",
+            409,
+        )
+    if not confirm_high_value:
+        raise DomainError(
+            "HIGH_VALUE_NEEDS_CONFIRMATION",
+            f"The user was already shown Rs {total:,} once. After they confirm that amount again, call place_order "
+            "with confirm_high_value=true.",
+            409,
+        )
+
+
 def _already_used() -> DomainError:
     return DomainError("CONFIRMATION_USED", "This confirmation was already used to place an order.", 409)
 
@@ -122,13 +150,8 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
             "The cart changed after the preview. Call preview_order again and show the new preview.",
             409,
         )
-    if confirmation.total > HIGH_VALUE_LIMIT and not confirm_high_value:
-        raise DomainError(
-            "HIGH_VALUE_NEEDS_CONFIRMATION",
-            f"The total is Rs {confirmation.total}, above Rs {HIGH_VALUE_LIMIT}. Ask the user to confirm this amount "
-            "again, then call place_order with confirm_high_value=true.",
-            409,
-        )
+    if confirmation.total > HIGH_VALUE_LIMIT:
+        _second_confirmation_stage(db, confirmation, confirm_high_value)
 
     restaurant = lines[0].dish.restaurant
     prep = max(li.dish.prep_minutes for li in lines)

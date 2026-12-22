@@ -7,7 +7,8 @@ These checks add the conversational half that only the chat knows about:
    preview it refers to was shown in an *earlier* turn. The model can't preview
    and place in one breath, and can't treat "show me the cart" as consent.
 2. Above Rs 2,000, the user must say yes twice, in two separate messages, before
-   Genie may send confirm_high_value=true.
+   Genie may send confirm_high_value=true. The server adds its own two stages on top
+   (see services/orders.py), so other MCP clients are held to the same rule.
 
 If the model tries anything else, the call is not executed; the model gets an
 error explaining what to do instead (show the preview, or ask again).
@@ -191,12 +192,10 @@ class OrderGate:
         if self.yes_count < 1:
             return "BLOCKED_BY_GENIE: the user hasn't clearly said yes to this preview. Ask them to confirm."
         if self.high_value:
-            if self.yes_count < 2:
-                return (
-                    f"BLOCKED_BY_GENIE: the total is Rs {self.preview_total}, above Rs 2,000. Ask the user to "
-                    "confirm this amount once more before placing the order."
-                )
-            args["confirm_high_value"] = True
+            # The server runs the two stages: after the first yes this call is stage one (it answers
+            # HIGH_VALUE_NEEDS_CONFIRMATION with the exact total); only a second, separate yes may
+            # send confirm_high_value=true. The model can't skip a stage by setting the flag itself.
+            args["confirm_high_value"] = self.yes_count >= 2
         elif args.get("confirm_high_value"):
             args["confirm_high_value"] = False
         return None
