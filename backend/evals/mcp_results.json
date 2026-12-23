@@ -4,14 +4,14 @@
   "what": "No token or a wrong token gets HTTP 401",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.5
  },
  {
   "name": "tool_contract",
   "what": "The 8 required tools exist with typed input/output schemas",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.4
  },
  {
   "name": "search_city_and_filters",
@@ -25,14 +25,14 @@
   "what": "Search never returns a dish with the user's allergen",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "name": "relaxed_alternatives",
   "what": "No exact match: real alternatives that relax only soft preferences",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "name": "menu_flags_unsafe",
@@ -46,84 +46,84 @@
   "what": "add_to_cart refuses a dish with the user's allergen; the cart stays empty",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.5
  },
  {
   "name": "diet_refused",
   "what": "add_to_cart refuses a non-veg dish for a veg user",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.3
  },
  {
   "name": "other_city_refused",
   "what": "Another city's menu is browse-only; its dishes are refused with local suggestions",
   "passed": true,
   "detail": "",
-  "seconds": 0.5
+  "seconds": 1.3
  },
  {
   "name": "closed_refused",
   "what": "A dish from a closed restaurant can't be added",
   "passed": true,
   "detail": "",
-  "seconds": 0.2
+  "seconds": 0.5
  },
  {
   "name": "one_restaurant_per_cart",
   "what": "A second restaurant needs replace_cart=true; quantities and removal work",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 1.8
  },
  {
   "name": "quantity_limits",
   "what": "More than 20 of one dish is refused",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.5
  },
  {
   "name": "no_order_without_preview",
   "what": "place_order fails with an empty, guessed or made-up confirmation id",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 1.0
  },
  {
   "name": "order_lifecycle",
   "what": "preview -> place -> cart emptied -> track -> cancel, with matching totals",
   "passed": true,
   "detail": "",
-  "seconds": 0.8
+  "seconds": 1.1
  },
  {
   "name": "cart_changed_after_preview",
   "what": "Changing the cart after the preview voids the confirmation",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 1.0
  },
  {
   "name": "confirmation_single_use",
   "what": "The same confirmation can't place a second order",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 1.1
  },
  {
   "name": "newest_preview_only",
   "what": "After a second preview, the first confirmation can't be used",
   "passed": true,
   "detail": "",
-  "seconds": 0.9
+  "seconds": 1.3
  },
  {
   "name": "high_value_two_stages",
   "what": "Above Rs 2,000 the first place_order never orders, even with the flag",
   "passed": true,
   "detail": "",
-  "seconds": 0.8
+  "seconds": 1.0
  },
  {
   "name": "users_isolated",
@@ -137,7 +137,7 @@
   "what": "Restaurant text with instructions is cleaned and flagged; orders keep the real address",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.7
  },
  {
   "name": "usual_orders",
@@ -151,6 +151,6 @@
   "what": "Once the kitchen is preparing, cancel_order is refused",
   "passed": true,
   "detail": "",
-  "seconds": 5.3
+  "seconds": 4.7
  }
 ]

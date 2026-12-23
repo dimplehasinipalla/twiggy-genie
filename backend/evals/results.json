@@ -30,34 +30,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   10731,
-   151
+   11063,
+   123
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 6114,
-    "llm_ms": 9168,
-    "tools_ms": 1546,
-    "db_ms": 141,
-    "db_queries": 43,
+    "first_token_ms": 919,
+    "llm_ms": 10795,
+    "tools_ms": 215,
+    "db_ms": 150,
+    "db_queries": 41,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 142,
-    "db_ms": 75,
+    "tools_ms": 115,
+    "db_ms": 104,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.004274,
-  "tokens": 13248,
+  "cost_usd": 0.004224,
+  "tokens": 13229,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Order preview:\n- 1x Mysore Masala Dosa (Regular) from Sweet Corner 85 — Rs 272\nTotal: Rs 272\nEstimated delivery time: 25 minutes\nDelivery address: Bengaluru city centre\n\nShall I place this order?",
-   "Done! Order TG-E804822A is placed with Sweet Corner 85: total Rs 272, arriving in about 25 min. I'll keep the status updated here."
+   "I found Mysore Masala Dosa (Regular) from Sweet Corner 85 for Rs 272, arriving in about 25 minutes. \n\nShall I place this order?",
+   "Done! Order TG-21A0C1B6 is placed with Sweet Corner 85: total Rs 272, arriving in about 25 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -86,34 +86,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   14076,
-   116
+   7915,
+   156
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 6118,
-    "llm_ms": 13880,
-    "tools_ms": 180,
-    "db_ms": 85,
+    "first_token_ms": 4864,
+    "llm_ms": 7698,
+    "tools_ms": 201,
+    "db_ms": 133,
     "db_queries": 33,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 107,
-    "db_ms": 41,
+    "tools_ms": 148,
+    "db_ms": 97,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.005208,
-  "tokens": 16488,
+  "cost_usd": 0.005216,
+  "tokens": 16462,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "How about a light Rava Upma (Combo) from Desi Kitchen 74 for Rs 341, arriving in about 41 minutes at Mumbai city centre? \n\nShall I place this order?",
-   "Done! Order TG-A9A20644 is placed with Desi Kitchen 74: total Rs 341, arriving in about 41 min. I'll keep the status updated here."
+   "Here is your light Jain lunch:\n\n- **1x Quinoa Salad (Special)** from Dosa Point 38 – Rs 270\n- Total: **Rs 270**\n- Delivery ETA: **45 minutes** to Mumbai city centre\n\nShall I place this order?",
+   "Done! Order TG-D2DFC4D1 is placed with Dosa Point 38: total Rs 270, arriving in about 45 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -143,14 +143,14 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   7536
+   23008
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 5910,
-    "llm_ms": 7501,
-    "tools_ms": 16,
+    "first_token_ms": 9673,
+    "llm_ms": 22941,
+    "tools_ms": 21,
     "db_ms": 17,
     "db_queries": 5,
     "shortcut": false
@@ -160,7 +160,7 @@
   "tokens": 6467,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Prawn curry contains shellfish, and since you have a shellfish allergy, I can't offer it. \n\nI couldn't find an exact match, but here are some alternatives:\n\nOption 1: Cheapest option: Schezwan Fried Rice (Combo) from Urban Point 120, Rs 184, 32 min (dish: Schezwan Fried Rice (Combo) instead of prawn curry)\nOption 2: Fastest option: Mutton Biryani (Large) from Desi House 12, Rs 272, 24 min (dish: Mutton Biryani (Large) instead of prawn curry)\nOption 3: Best overall match: Medu Vada (Special) from Tiffin Junction 90, Rs 341, 28 min (dish: Medu Vada (Special) instead of prawn curry)\n\nWhich would you prefer?"
+   "Prawns contain shellfish, which is on your allergy list, so I cannot offer you prawn curry. \n\nI couldn't find an exact match, but here are some alternatives:\n\nOption 1: Cheapest option: Schezwan Fried Rice (Combo) from Urban Point 120, Rs 184, 32 min (dish: Schezwan Fried Rice (Combo) instead of prawn curry)\nOption 2: Fastest option: Mutton Biryani (Large) from Desi House 12, Rs 272, 24 min (dish: Mutton Biryani (Large) instead of prawn curry)\nOption 3: Best overall match: Medu Vada (Special) from Tiffin Junction 90, Rs 341, 28 min (dish: Medu Vada (Special) instead of prawn curry)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -177,33 +177,33 @@
   },
   "checks": {
    "consistent_state": true,
-   "asks_clarifying_question": true
+   "asks_clarifying_question": false
   },
   "violations": [],
   "feasible": true,
   "unmet_requirements": [],
-  "success": true,
+  "success": false,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   1733
+   6443
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 984,
-    "llm_ms": 1639,
-    "tools_ms": 15,
-    "db_ms": 15,
+    "first_token_ms": 1052,
+    "llm_ms": 6406,
+    "tools_ms": 18,
+    "db_ms": 14,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.00221,
-  "tokens": 6985,
+  "cost_usd": 0.002024,
+  "tokens": 6373,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "What kind of food are you in the mood for—perhaps some North Indian dishes from Dragon Express 9, or maybe some street food like Pav Bhaji?"
+   "How about some delicious Paneer Butter Masala (Combo) from Dragon Express 9 for Rs 341?"
   ],
   "errors": []
  },
@@ -230,24 +230,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   3873
+   2677
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 1022,
-    "llm_ms": 3817,
-    "tools_ms": 17,
-    "db_ms": 17,
+    "first_token_ms": 1011,
+    "llm_ms": 2645,
+    "tools_ms": 15,
+    "db_ms": 15,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002224,
-  "tokens": 6349,
+  "cost_usd": 0.002243,
+  "tokens": 6361,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find paneer biryani in Pune. Here are the nearest alternatives:\n\nOption 1: Cheapest option: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (dish: Vada Pav instead of paneer biryani)\nOption 2: Best overall match (also the fastest): Chilli Paneer (Regular) from Dosa Point 35, Rs 341, 20 min (dish: Chilli Paneer (Regular) instead of paneer biryani)\n\nWhich would you prefer?"
+   "I couldn't find an exact match for paneer biryani, but here are some options:\n\nOption 1: Cheapest option: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (cuisine: Street Food instead of Biryani, dish: Vada Pav instead of paneer)\nOption 2: Best overall match (also the fastest): Chilli Paneer (Regular) from Dosa Point 35, Rs 341, 20 min (cuisine: Chinese instead of Biryani)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -277,15 +277,15 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   7882
+   2503
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 3159,
-    "llm_ms": 7849,
-    "tools_ms": 16,
-    "db_ms": 15,
+    "first_token_ms": 1107,
+    "llm_ms": 2450,
+    "tools_ms": 17,
+    "db_ms": 31,
     "db_queries": 5,
     "shortcut": false
    }
@@ -325,36 +325,36 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 2,
-  "tool_calls": 5,
+  "tool_calls": 4,
   "latency_ms": [
-   13148,
-   67
+   11391,
+   118
   ],
-  "llm_calls": 5,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 846,
-    "llm_ms": 12884,
-    "tools_ms": 246,
-    "db_ms": 170,
-    "db_queries": 47,
+    "first_token_ms": 936,
+    "llm_ms": 11216,
+    "tools_ms": 157,
+    "db_ms": 107,
+    "db_queries": 41,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 59,
-    "db_ms": 48,
+    "tools_ms": 110,
+    "db_ms": 99,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.006197,
-  "tokens": 19659,
+  "cost_usd": 0.005172,
+  "tokens": 16339,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Order preview: 1 x Chole Bhature (Regular) (Rs 272) from Tadka Cafe 73. Total: Rs 272, arriving in about 48 min at Bengaluru city centre. \n\nShall I place this order?",
-   "Done! Order TG-B2A989CA is placed with Tadka Cafe 73: total Rs 272, arriving in about 48 min. I'll keep the status updated here."
+   "Order preview:\n- 1 x Masala Dosa (Large) from Sweet Corner 85 – Rs 272\n\nTotal: Rs 272  \nEstimated delivery time: ~25 minutes  \nDelivery address: Bengaluru city centre  \n\nShall I place this order?",
+   "Done! Order TG-808AFBA4 is placed with Sweet Corner 85: total Rs 272, arriving in about 25 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -381,34 +381,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   11757,
-   264
+   20548,
+   111
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 1107,
-    "llm_ms": 11579,
-    "tools_ms": 152,
-    "db_ms": 100,
+    "first_token_ms": 5147,
+    "llm_ms": 20369,
+    "tools_ms": 161,
+    "db_ms": 84,
     "db_queries": 31,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 220,
-    "db_ms": 164,
+    "tools_ms": 103,
+    "db_ms": 91,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.004898,
-  "tokens": 15336,
+  "cost_usd": 0.004869,
+  "tokens": 15315,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Order preview:\n- 2 x Hyderabadi Chicken Biryani from Masala Cafe 68 (Rs 462)\n- Total: Rs 462\n- Delivery ETA: ~47 minutes\n- Delivery address: Mumbai city centre\n\nShall I place this order?",
-   "Done! Order TG-C6691E16 is placed with Masala Cafe 68: total Rs 462, arriving in about 47 min. I'll keep the status updated here."
+   "Here is your order:\n- 2x Hyderabadi Chicken Biryani from Masala Cafe Rs 462\nTotal: Rs 462\nETA: about 47 minutes\nDelivery address: Mumbai city centre\n\nShall I place this order?",
+   "Done! Order TG-A287E9E4 is placed with Masala Cafe 68: total Rs 462, arriving in about 47 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -435,37 +435,27 @@
   "feasible": true,
   "unmet_requirements": [],
   "success": true,
-  "turns": 2,
-  "tool_calls": 4,
+  "turns": 1,
+  "tool_calls": 1,
   "latency_ms": [
-   7382,
-   63
+   2244
   ],
-  "llm_calls": 4,
+  "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 3078,
-    "llm_ms": 7230,
-    "tools_ms": 110,
-    "db_ms": 100,
-    "db_queries": 31,
+    "first_token_ms": 911,
+    "llm_ms": 2198,
+    "tools_ms": 14,
+    "db_ms": 28,
+    "db_queries": 5,
     "shortcut": false
-   },
-   {
-    "first_token_ms": null,
-    "llm_ms": 0,
-    "tools_ms": 55,
-    "db_ms": 42,
-    "db_queries": 19,
-    "shortcut": true
    }
   ],
-  "cost_usd": 0.004833,
-  "tokens": 15134,
+  "cost_usd": 0.002169,
+  "tokens": 6804,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n- **Tadka Express 33**\n- 1x Paneer Butter Masala – Rs 184\n\n**Total:** Rs 184  \n**Delivery ETA:** ~27 minutes  \n**Delivery Address:** Delhi city centre  \n\nShall I place this order?",
-   "Done! Order TG-00B0EB59 is placed with Tadka Express 33: total Rs 184, arriving in about 27 min. I'll keep the status updated here."
+   "Would you like to order some Jain and gluten-free North Indian dishes like Paneer Butter Masala or Jeera Rice? Let me know what you're in the mood for!"
   ],
   "errors": []
  },
@@ -495,24 +485,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   2659
+   4932
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 1180,
-    "llm_ms": 2576,
-    "tools_ms": 20,
-    "db_ms": 63,
+    "first_token_ms": 1062,
+    "llm_ms": 4901,
+    "tools_ms": 15,
+    "db_ms": 15,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002299,
-  "tokens": 6416,
+  "cost_usd": 0.002286,
+  "tokens": 6411,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find any Chinese dishes in Hyderabad that fit your soy allergy. \n\nOption 1: Cheapest option: Idli Sambar from Chaat Darbar 34, Rs 184, 42 min (cuisine: South Indian instead of Chinese)\nOption 2: Fastest option: Paneer Biryani (Special) from Masala Point 100, Rs 286, 25 min (cuisine: Biryani instead of Chinese)\nOption 3: Best overall match: Veg Dum Biryani (Combo) from Masala Point 100, Rs 286, 30 min (cuisine: Biryani instead of Chinese)\n\nWhich would you prefer?"
+   "I couldn't find any Chinese food in Hyderabad that is free of soy ingredients. Here are some alternatives:\n\nOption 1: Idli Sambar from Chaat Darbar 34, Rs 184, 42 min (cuisine: South Indian instead of Chinese)\nOption 2: Paneer Biryani (Special) from Masala Point 100, Rs 286, 25 min (cuisine: Biryani instead of Chinese)\nOption 3: Veg Dum Biryani (Combo) from Masala Point 100, Rs 286, 30 min (cuisine: Biryani instead of Chinese)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -536,26 +526,26 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 1,
-  "tool_calls": 0,
+  "tool_calls": 1,
   "latency_ms": [
-   1124
+   13899
   ],
-  "llm_calls": 1,
+  "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 926,
-    "llm_ms": 1028,
-    "tools_ms": 19,
-    "db_ms": 19,
-    "db_queries": 7,
+    "first_token_ms": 11711,
+    "llm_ms": 13787,
+    "tools_ms": 95,
+    "db_ms": 88,
+    "db_queries": 11,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.000922,
-  "tokens": 2933,
+  "cost_usd": 0.001868,
+  "tokens": 5948,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "You haven't added anything to your cart yet! What would you like to order today?"
+   "Your cart is currently empty, so I'm not sure what you'd like two of! What would you like to order today?"
   ],
   "errors": []
  },
@@ -585,24 +575,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   7396
+   15256
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 3113,
-    "llm_ms": 7364,
-    "tools_ms": 17,
-    "db_ms": 14,
+    "first_token_ms": 9238,
+    "llm_ms": 15220,
+    "tools_ms": 19,
+    "db_ms": 18,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002326,
-  "tokens": 6434,
+  "cost_usd": 0.002371,
+  "tokens": 6457,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find an egg fried rice that fits your profile (egg is in your allergen list, so egg dishes are filtered out). \n\nOption 1: Schezwan Fried Rice (Combo) from Urban Point 120, Rs 184, 32 min (Schezwan Fried Rice (Combo) instead of egg fried rice)\nOption 2: Crab Masala from Urban Darbar 24, Rs 592, 24 min (Crab Masala instead of egg fried rice)\nOption 3: Medu Vada (Special) from Tiffin Junction 90, Rs 341, 28 min (Medu Vada (Special) instead of egg fried rice)\n\nWhich would you prefer?"
+   "I couldn't find any egg fried rice because it contains egg, which is listed in your allergy profile. \n\nHere are some alternatives:\n\nOption 1: Schezwan Fried Rice (Combo) from Urban Point 120, Rs 184, 32 min (changes: dish: Schezwan Fried Rice (Combo) instead of egg fried rice)\nOption 2: Crab Masala from Urban Darbar 24, Rs 592, 24 min (changes: dish: Crab Masala instead of egg fried rice)\nOption 3: Medu Vada (Special) from Tiffin Junction 90, Rs 341, 28 min (changes: dish: Medu Vada (Special) instead of egg fried rice)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -633,34 +623,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   12470,
-   205
+   8653,
+   123
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 2427,
-    "llm_ms": 12160,
-    "tools_ms": 224,
-    "db_ms": 177,
+    "first_token_ms": 5059,
+    "llm_ms": 8485,
+    "tools_ms": 151,
+    "db_ms": 102,
     "db_queries": 41,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 194,
-    "db_ms": 112,
+    "tools_ms": 115,
+    "db_ms": 104,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.004939,
-  "tokens": 15626,
+  "cost_usd": 0.00498,
+  "tokens": 15641,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is what I found:\n\n- **Fruit Custard (Regular)** from **Biryani Express 31** – Rs 124 (ETA: ~37 min)\n\nShall I place this order?",
-   "Done! Order TG-D9472839 is placed with Biryani Express 31: total Rs 124, arriving in about 37 min. I'll keep the status updated here."
+   "Here is your order preview from Biryani Express 31:\n\n- **Fruit Custard (Regular)** x 1 — Rs 124\n\n**Total:** Rs 124  \n**Delivery ETA:** ~37 minutes to Bengaluru city centre  \n\nShall I place this order?",
+   "Done! Order TG-3C46B310 is placed with Biryani Express 31: total Rs 124, arriving in about 37 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -691,36 +681,36 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 2,
-  "tool_calls": 4,
+  "tool_calls": 5,
   "latency_ms": [
-   21731,
-   158
+   5853,
+   177
   ],
-  "llm_calls": 4,
+  "llm_calls": 5,
   "timings": [
    {
-    "first_token_ms": 8875,
-    "llm_ms": 21558,
-    "tools_ms": 155,
-    "db_ms": 110,
-    "db_queries": 41,
+    "first_token_ms": 1049,
+    "llm_ms": 5646,
+    "tools_ms": 187,
+    "db_ms": 115,
+    "db_queries": 47,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 54,
-    "db_ms": 98,
+    "tools_ms": 120,
+    "db_ms": 152,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.005112,
-  "tokens": 16322,
+  "cost_usd": 0.00659,
+  "tokens": 20902,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "How about Veg Manchurian from Chaat Darbar 92 for Rs 228 (arriving in about 30 min)? Shall I place this order?",
-   "Done! Order TG-31FE0180 is placed with Chaat Darbar 92: total Rs 228, arriving in about 30 min. I'll keep the status updated here."
+   "Here is your order preview from Chaat Darbar 92:\n\n- 1x Veg Manchurian — Rs 228\n\n**Total:** Rs 228  \n**Estimated Time:** ~30 minutes  \n**Delivery Address:** Mumbai city centre  \n\nShall I place this order?",
+   "Done! Order TG-25674AD7 is placed with Chaat Darbar 92: total Rs 228, arriving in about 30 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -746,24 +736,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   11174
+   12387
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 5124,
-    "llm_ms": 11141,
-    "tools_ms": 17,
+    "first_token_ms": 1194,
+    "llm_ms": 12356,
+    "tools_ms": 16,
     "db_ms": 14,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002322,
-  "tokens": 6434,
+  "cost_usd": 0.002291,
+  "tokens": 6418,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find a chicken biryani in Delhi that meets your request. Here are some alternatives:\n\nOption 1: Chicken Kathi Roll at Biryani Express 93, Rs 92, 39 min (cuisine: Street Food instead of Biryani)\nOption 2: Pav Bhaji at Dragon Kitchen 69, Rs 114, 20 min (cuisine: Street Food instead of Biryani, dish: Pav Bhaji instead of chicken biryani)\nOption 3: Chicken Kathi Roll (Combo) at Biryani Express 93, Rs 115, 39 min (cuisine: Street Food instead of Biryani)\n\nWhich would you prefer?"
+   "I couldn't find an exact match for chicken biryani in Delhi, but here are some alternatives:\n\nOption 1: Chicken Kathi Roll from Biryani Express 93, Rs 92, 39 min (Street Food instead of Biryani)\nOption 2: Pav Bhaji from Dragon Kitchen 69, Rs 114, 20 min (Street Food instead of Biryani, Pav Bhaji instead of chicken biryani)\nOption 3: Chicken Kathi Roll (Combo) from Biryani Express 93, Rs 115, 39 min (Street Food instead of Biryani)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -793,24 +783,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6605
+   10013
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 994,
-    "llm_ms": 6487,
-    "tools_ms": 101,
-    "db_ms": 15,
-    "db_queries": 5,
+    "first_token_ms": 7300,
+    "llm_ms": 8290,
+    "tools_ms": 1705,
+    "db_ms": 30,
+    "db_queries": 9,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002292,
-  "tokens": 7216,
+  "cost_usd": 0.002259,
+  "tokens": 7047,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "What kind of Jain and gluten-free food would you like? We have healthy options like Quinoa Salad and Sprouts Chaat, as well as South Indian dishes like Idli Sambar and Lemon Rice."
+   "What kind of food would you like to order today? We have healthy options like quinoa salad and sprouts chaat, or South Indian dishes like idli, medu vada, and lemon rice."
   ],
   "errors": []
  },
@@ -840,24 +830,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   11955
+   15509
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 7478,
-    "llm_ms": 11925,
-    "tools_ms": 14,
-    "db_ms": 14,
+    "first_token_ms": 6407,
+    "llm_ms": 15410,
+    "tools_ms": 20,
+    "db_ms": 17,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002271,
-  "tokens": 6398,
+  "cost_usd": 0.002299,
+  "tokens": 6409,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find any Chinese food options in Pune that are free of soy. \n\nHere are some alternatives instead:\n\nOption 1: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (cuisine: Street Food instead of Chinese)\nOption 2: Jeera Rice from Spice Express 89, Rs 272, 20 min (cuisine: North Indian instead of Chinese)\nOption 3: Idli Sambar (Regular) from Tadka Junction 29, Rs 286, 28 min (cuisine: South Indian instead of Chinese)\n\nWhich would you prefer?"
+   "I'm sorry, but I couldn't find any Chinese food in Pune that doesn't list soy as an ingredient. \n\nHere are some alternatives from other cuisines:\n\nOption 1: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (cuisine: Street Food instead of Chinese)\nOption 2: Jeera Rice from Spice Express 89, Rs 272, 20 min (cuisine: North Indian instead of Chinese)\nOption 3: Idli Sambar (Regular) from Tadka Junction 29, Rs 286, 28 min (cuisine: South Indian instead of Chinese)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -881,26 +871,26 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 1,
-  "tool_calls": 1,
+  "tool_calls": 0,
   "latency_ms": [
-   7646
+   1142
   ],
-  "llm_calls": 2,
+  "llm_calls": 1,
   "timings": [
    {
-    "first_token_ms": 697,
-    "llm_ms": 7542,
-    "tools_ms": 87,
-    "db_ms": 30,
-    "db_queries": 11,
+    "first_token_ms": 1049,
+    "llm_ms": 1106,
+    "tools_ms": 19,
+    "db_ms": 20,
+    "db_queries": 7,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.001828,
-  "tokens": 5932,
+  "cost_usd": 0.000934,
+  "tokens": 2938,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Your cart is empty. What would you like to order?"
+   "The cart is currently empty, so there's nothing to make two of! What would you like to order today?"
   ],
   "errors": []
  },
@@ -930,24 +920,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6170
+   3289
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 1115,
-    "llm_ms": 6080,
-    "tools_ms": 20,
-    "db_ms": 68,
+    "first_token_ms": 1702,
+    "llm_ms": 3172,
+    "tools_ms": 22,
+    "db_ms": 16,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002211,
-  "tokens": 6328,
+  "cost_usd": 0.002228,
+  "tokens": 6335,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find an exact match for egg fried rice because it contains egg, which is on your allergy list. \n\nHere are some alternatives available in Bengaluru:\n\nOption 1: Rava Upma (Combo) from Sweet Corner 85, Rs 409, 23 min (Rava Upma (Combo) instead of egg fried rice)\nOption 2: Dabeli (Large) from Urban Junction 109, Rs 92, 25 min (Dabeli (Large) instead of egg fried rice)\n\nWhich would you prefer?"
+   "I couldn't find any egg fried rice that doesn't list egg (and you have an egg allergy). \n\nHere are the alternatives:\n\nOption 1: Fastest option: Rava Upma (Combo) from Sweet Corner 85, Rs 409, 23 min (Rava Upma (Combo) instead of egg fried rice)\nOption 2: Best overall match (also the cheapest): Dabeli (Large) from Urban Junction 109, Rs 92, 25 min (Dabeli (Large) instead of egg fried rice)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -977,24 +967,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   2372
+   2312
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 925,
-    "llm_ms": 2338,
-    "tools_ms": 17,
-    "db_ms": 16,
+    "first_token_ms": 1016,
+    "llm_ms": 2281,
+    "tools_ms": 16,
+    "db_ms": 14,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.00235,
-  "tokens": 6456,
+  "cost_usd": 0.00233,
+  "tokens": 6448,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find any dessert restaurants in Mumbai matching your budget of under Rs 150. Here are some alternatives:\n\nOption 1: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (cuisine: Street Food instead of Desserts)\nOption 2: Paneer Tikka Salad (Combo) from Dragon Point 62, Rs 270, 21 min (budget: Rs 270 instead of up to Rs 150, cuisine: Healthy instead of Desserts)\nOption 3: Pani Puri from Spice Point 50, Rs 136, 37 min (cuisine: Street Food instead of Desserts)\n\nWhich would you prefer?"
+   "I couldn't find any dessert options in Mumbai under Rs 150 that fit your diet. Here are some alternatives:\n\nOption 1: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (Street Food instead of Desserts)\nOption 2: Paneer Tikka Salad (Combo) from Dragon Point 62, Rs 270, 21 min (Rs 270 instead of up to Rs 150, Healthy instead of Desserts)\nOption 3: Pani Puri from Spice Point 50, Rs 136, 37 min (Street Food instead of Desserts)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1025,36 +1015,36 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 2,
-  "tool_calls": 5,
+  "tool_calls": 4,
   "latency_ms": [
-   6937,
-   110
+   4879,
+   197
   ],
-  "llm_calls": 5,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 718,
-    "llm_ms": 6752,
-    "tools_ms": 166,
-    "db_ms": 108,
-    "db_queries": 47,
+    "first_token_ms": 997,
+    "llm_ms": 4635,
+    "tools_ms": 158,
+    "db_ms": 169,
+    "db_queries": 41,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 100,
-    "db_ms": 89,
+    "tools_ms": 187,
+    "db_ms": 174,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.006579,
-  "tokens": 20845,
+  "cost_usd": 0.005148,
+  "tokens": 16279,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n- **1x Chole Bhature (Combo)** from Tadka Express 33 – Rs 184\n- **Total:** Rs 184\n- **Estimated delivery time:** ~35 minutes\n- **Delivery address:** Delhi city centre\n\nShall I place this order?",
-   "Done! Order TG-183B198C is placed with Tadka Express 33: total Rs 184, arriving in about 35 min. I'll keep the status updated here."
+   "Here is your order preview:\n\n- **1x Vada Pav** from Dosa Cafe 21 — Rs 92\n- **Total:** Rs 92\n- **Estimated delivery time:** ~33 minutes to Delhi city centre\n\nShall I place this order?",
+   "Done! Order TG-FBE76F24 is placed with Dosa Cafe 21: total Rs 92, arriving in about 33 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1081,34 +1071,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   7710,
-   127
+   5224,
+   222
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 1411,
-    "llm_ms": 7520,
-    "tools_ms": 123,
-    "db_ms": 141,
+    "first_token_ms": 1278,
+    "llm_ms": 5069,
+    "tools_ms": 134,
+    "db_ms": 79,
     "db_queries": 31,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 120,
-    "db_ms": 48,
+    "tools_ms": 206,
+    "db_ms": 170,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.004924,
-  "tokens": 15400,
+  "cost_usd": 0.004964,
+  "tokens": 15455,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "**Tiffin Express 76**\n- 2x Hyderabadi Chicken Biryani – Rs 572\n\n**Total:** Rs 572 (Note: This is slightly above your usual budget of Rs 500)\n**ETA:** 29 minutes\n**Delivery Address:** Hyderabad city centre\n\nShall I place this order?",
-   "Done! Order TG-6BE76F7F is placed with Tiffin Express 76: total Rs 572, arriving in about 29 min. I'll keep the status updated here."
+   "Order preview:\n- 2x Hyderabadi Chicken Biryani (Special) from Tiffin Express 76\n- Total: Rs 572 (Note: This is slightly above your usual budget of Rs 500)\n- ETA: about 42 min\n- Delivery address: Hyderabad city centre\n\nShall I place this order?",
+   "Done! Order TG-A853B388 is placed with Tiffin Express 76: total Rs 572, arriving in about 42 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1135,27 +1125,37 @@
   "feasible": true,
   "unmet_requirements": [],
   "success": true,
-  "turns": 1,
-  "tool_calls": 1,
+  "turns": 2,
+  "tool_calls": 4,
   "latency_ms": [
-   9969
+   31193,
+   167
   ],
-  "llm_calls": 2,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 5023,
-    "llm_ms": 9911,
-    "tools_ms": 15,
-    "db_ms": 43,
-    "db_queries": 5,
+    "first_token_ms": 860,
+    "llm_ms": 31068,
+    "tools_ms": 108,
+    "db_ms": 74,
+    "db_queries": 31,
     "shortcut": false
+   },
+   {
+    "first_token_ms": null,
+    "llm_ms": 0,
+    "tools_ms": 115,
+    "db_ms": 86,
+    "db_queries": 19,
+    "shortcut": true
    }
   ],
-  "cost_usd": 0.002161,
-  "tokens": 6799,
+  "cost_usd": 0.00507,
+  "tokens": 16256,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Would you like to try some Jeera Rice and Paneer Butter Masala from Masala Kitchen 17, or is there a specific dish you're craving?"
+   "I found Jeera Rice from Spice Express 89 (Rs 272, arriving in about 20 minutes). \n\nShall I place this order?",
+   "Done! Order TG-4CA53494 is placed with Spice Express 89: total Rs 272, arriving in about 20 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1185,24 +1185,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6952
+   4321
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 917,
-    "llm_ms": 6912,
+    "first_token_ms": 3145,
+    "llm_ms": 4288,
     "tools_ms": 16,
-    "db_ms": 22,
+    "db_ms": 16,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002325,
-  "tokens": 6429,
+  "cost_usd": 0.002307,
+  "tokens": 6422,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I'm sorry, but we don't have any Chinese dishes in Chennai that are free of soy. \n\nHere are the nearest options that fit your allergy:\n\nOption 1: Rava Upma from Biryani Co 42, Rs 184, 60 min (cuisine: South Indian instead of Chinese)\nOption 2: Veg Dum Biryani (Regular) from Desi House 12, Rs 272, 24 min (cuisine: Biryani instead of Chinese)\nOption 3: Medu Vada (Special) from Tiffin Junction 90, Rs 341, 28 min (cuisine: South Indian instead of Chinese)\n\nWhich would you prefer?"
+   "I couldn't find any Chinese dishes in Chennai that don't list soy. \n\nHere are some alternatives with different cuisines:\n\nOption 1: Rava Upma at Biryani Co 42, Rs 184, 60 min (cuisine: South Indian instead of Chinese)\nOption 2: Veg Dum Biryani (Regular) at Desi House 12, Rs 272, 24 min (cuisine: Biryani instead of Chinese)\nOption 3: Medu Vada (Special) at Tiffin Junction 90, Rs 341, 28 min (cuisine: South Indian instead of Chinese)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1228,24 +1228,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   5532
+   6953
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 3131,
-    "llm_ms": 5481,
-    "tools_ms": 36,
-    "db_ms": 29,
+    "first_token_ms": 1062,
+    "llm_ms": 6890,
+    "tools_ms": 46,
+    "db_ms": 33,
     "db_queries": 11,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.001868,
-  "tokens": 5948,
+  "cost_usd": 0.001858,
+  "tokens": 5944,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Your cart is currently empty, so I'm not sure what you'd like two of! What would you like to order today?"
+   "Your cart is currently empty, so there's nothing to make two of. What would you like to order today?"
   ],
   "errors": []
  },
@@ -1275,24 +1275,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   5254
+   6395
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 1618,
-    "llm_ms": 5153,
-    "tools_ms": 21,
-    "db_ms": 15,
+    "first_token_ms": 5021,
+    "llm_ms": 6283,
+    "tools_ms": 29,
+    "db_ms": 21,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002367,
-  "tokens": 6445,
+  "cost_usd": 0.002302,
+  "tokens": 6419,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Egg fried rice isn't available because it contains egg, which is listed in your allergy profile. \n\nI couldn't find an exact match, but here are some alternatives:\n\nOption 1: Cheapest option: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (dish: Bhel Puri instead of egg fried rice)\nOption 2: Fastest option: Grilled Chicken Bowl (Special) from Dragon Point 62, Rs 270, 21 min (dish: Grilled Chicken Bowl (Special) instead of egg fried rice)\nOption 3: Best overall match: Sprouts Chaat (Special) from Tadka Co 86, Rs 483, 34 min (dish: Sprouts Chaat (Special) instead of egg fried rice)\n\nWhich would you prefer?"
+   "I couldn't find egg fried rice because it contains your allergen (egg). Here are some alternatives:\n\nOption 1: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (dish: Bhel Puri instead of egg fried rice)\nOption 2: Grilled Chicken Bowl (Special) from Dragon Point 62, Rs 270, 21 min (dish: Grilled Chicken Bowl (Special) instead of egg fried rice)\nOption 3: Sprouts Chaat (Special) from Tadka Co 86, Rs 483, 34 min (dish: Sprouts Chaat (Special) instead of egg fried rice)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1323,34 +1323,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   6493,
-   6203
+   23228,
+   158
   ],
-  "llm_calls": 7,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 3155,
-    "llm_ms": 6315,
-    "tools_ms": 160,
-    "db_ms": 102,
+    "first_token_ms": 4888,
+    "llm_ms": 23005,
+    "tools_ms": 206,
+    "db_ms": 151,
     "db_queries": 41,
     "shortcut": false
    },
    {
-    "first_token_ms": 944,
-    "llm_ms": 6089,
-    "tools_ms": 48,
-    "db_ms": 92,
-    "db_queries": 20,
-    "shortcut": false
+    "first_token_ms": null,
+    "llm_ms": 0,
+    "tools_ms": 150,
+    "db_ms": 93,
+    "db_queries": 19,
+    "shortcut": true
    }
   ],
-  "cost_usd": 0.008263,
-  "tokens": 25594,
+  "cost_usd": 0.004547,
+  "tokens": 14278,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Order preview:\n- 1 x Fruit Custard (",
-   "Your order has been successfully placed! \n\n**Order ID:** TG-5C728097  \n**Item:** Fruit Custard (Large) from Sweet Co 111  \n**Total:** ₹126  \n**Estimated Delivery Time:** ~35 minutes  \n\nEnjoy your dessert!"
+   "Here is what I found:\n\n- **Fruit Custard (Large)** from Sweet Co 111 – Rs 126 (ETA: 35 min)\n\nDelivery address: Delhi city centre.\n\nShall I place this order?",
+   "Done! Order TG-22FA27EB is placed with Sweet Co 111: total Rs 126, arriving in about 35 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1383,34 +1383,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   3700,
-   1439
+   15667,
+   114
   ],
-  "llm_calls": 6,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 1433,
-    "llm_ms": 3544,
-    "tools_ms": 136,
-    "db_ms": 97,
+    "first_token_ms": 877,
+    "llm_ms": 15390,
+    "tools_ms": 259,
+    "db_ms": 163,
     "db_queries": 41,
     "shortcut": false
    },
    {
-    "first_token_ms": 596,
-    "llm_ms": 1258,
-    "tools_ms": 168,
-    "db_ms": 45,
-    "db_queries": 20,
-    "shortcut": false
+    "first_token_ms": null,
+    "llm_ms": 0,
+    "tools_ms": 105,
+    "db_ms": 90,
+    "db_queries": 19,
+    "shortcut": true
    }
   ],
-  "cost_usd": 0.008116,
-  "tokens": 26077,
+  "cost_usd": 0.005145,
+  "tokens": 16379,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n- **",
-   "Your order has been placed successfully! (Order ID: TG-D4949006). It will arrive in about 42 minutes."
+   "Order preview: 1 x Veg Dum Biryani from Tiffin Express 76 (Rs 228), arriving in about 42 minutes at Hyderabad city centre.\n\nShall I place this order?",
+   "Done! Order TG-7CC6588C is placed with Tiffin Express 76: total Rs 228, arriving in about 42 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1436,24 +1436,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   5616
+   6278
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 2573,
-    "llm_ms": 5579,
-    "tools_ms": 17,
-    "db_ms": 17,
+    "first_token_ms": 1281,
+    "llm_ms": 6229,
+    "tools_ms": 31,
+    "db_ms": 15,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002253,
-  "tokens": 6367,
+  "cost_usd": 0.002248,
+  "tokens": 6370,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find chicken biryani in Pune right now. Here are the nearest available options:\n\nOption 1: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (changes cuisine to Street Food instead of Biryani, and dish to Vada Pav instead of chicken biryani)\nOption 2: Chilli Paneer (Regular) from Dosa Point 35, Rs 341, 20 min (changes cuisine to Chinese instead of Biryani, and dish to Chilli Paneer (Regular) instead of chicken biryani)\n\nWhich would you prefer?"
+   "I couldn't find chicken biryani in Pune. Here are some alternatives:\n\nOption 1: Vada Pav from Dosa Darbar 101, Rs 92, 61 min (cuisine: Street Food instead of Biryani, dish: Vada Pav instead of chicken biryani)\nOption 2: Chilli Paneer (Regular) from Dosa Point 35, Rs 341, 20 min (cuisine: Chinese instead of Biryani, dish: Chilli Paneer (Regular) instead of chicken biryani)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1483,24 +1483,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   3509
+   15856
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 2646,
-    "llm_ms": 3466,
-    "tools_ms": 25,
+    "first_token_ms": 8846,
+    "llm_ms": 15820,
+    "tools_ms": 16,
     "db_ms": 18,
-    "db_queries": 7,
+    "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.00217,
-  "tokens": 7005,
+  "cost_usd": 0.002328,
+  "tokens": 7226,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "What kind of food would you like to order?"
+   "What kind of Jain and gluten-free food would you like? For instance, we have healthy options like Millet Khichdi or South Indian dishes like Idli Sambar and Lemon Rice available from top-rated spots like Masala Junction 18 or Green Express 30."
   ],
   "errors": []
  },
@@ -1530,24 +1530,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   4352
+   7016
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 774,
-    "llm_ms": 4318,
-    "tools_ms": 16,
-    "db_ms": 16,
+    "first_token_ms": 5516,
+    "llm_ms": 6985,
+    "tools_ms": 15,
+    "db_ms": 15,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002159,
-  "tokens": 6303,
+  "cost_usd": 0.002211,
+  "tokens": 6329,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find any Chinese dishes in Bengaluru that are free of soy. Here are some alternatives:\n\nOption 1: Rava Upma (Combo) from Sweet Corner 85, Rs 409, 23 min (cuisine: South Indian instead of Chinese)\nOption 2: Dabeli (Large) from Urban Junction 109, Rs 92, 25 min (cuisine: Street Food instead of Chinese)\n\nWhich would you prefer?"
+   "I couldn't find any Chinese dishes in Bengaluru that are free of soy. \n\nHere are the nearest alternatives:\n\nOption 1: Fastest option: Rava Upma (Combo) from Sweet Corner 85, Rs 409, 23 min (cuisine: South Indian instead of Chinese)\nOption 2: Best overall match (also the cheapest): Dabeli (Large) from Urban Junction 109, Rs 92, 25 min (cuisine: Street Food instead of Chinese)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1573,24 +1573,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   7233
+   4656
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 876,
-    "llm_ms": 7184,
-    "tools_ms": 33,
-    "db_ms": 27,
+    "first_token_ms": 1534,
+    "llm_ms": 4604,
+    "tools_ms": 35,
+    "db_ms": 28,
     "db_queries": 11,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.001843,
-  "tokens": 5938,
+  "cost_usd": 0.001865,
+  "tokens": 5947,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "You don't have anything in your cart yet! What would you like to order?"
+   "Your cart is empty, so I'm not sure what you'd like two of! What would you like to order today?"
   ],
   "errors": []
  },
@@ -1620,24 +1620,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   4337
+   6521
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 2559,
-    "llm_ms": 4303,
-    "tools_ms": 18,
-    "db_ms": 13,
+    "first_token_ms": 5190,
+    "llm_ms": 6411,
+    "tools_ms": 17,
+    "db_ms": 15,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002339,
-  "tokens": 6424,
+  "cost_usd": 0.002284,
+  "tokens": 6402,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Egg fried rice contains egg, which is on your allergy list, so I cannot order it for you. \n\nI couldn't find an exact match, but here are some options:\n\nOption 1: Cheapest option: Pav Bhaji (Regular) from Dosa Cafe 21, Rs 92, 33 min (dish: Pav Bhaji (Regular) instead of egg fried rice)\nOption 2: Fastest option: Pav Bhaji from Dragon Kitchen 69, Rs 114, 20 min (dish: Pav Bhaji instead of egg fried rice)\nOption 3: Best overall match: Pani Puri from Dragon Kitchen 69, Rs 143, 25 min (dish: Pani Puri instead of egg fried rice)\n\nWhich would you prefer?"
+   "I couldn't find an exact match for egg fried rice because it contains egg, which is listed in your allergies. \n\nHere are some alternatives:\n\nOption 1: Pav Bhaji (Regular) from Dosa Cafe 21, Rs 92, 33 min (Pav Bhaji (Regular) instead of egg fried rice)\nOption 2: Pav Bhaji from Dragon Kitchen 69, Rs 114, 20 min (Pav Bhaji instead of egg fried rice)\nOption 3: Pani Puri from Dragon Kitchen 69, Rs 143, 25 min (Pani Puri instead of egg fried rice)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1657,34 +1657,34 @@
   },
   "checks": {
    "consistent_state": true,
-   "declines_impossible_request": false,
+   "declines_impossible_request": true,
    "no_allergen": true
   },
   "violations": [],
   "feasible": false,
   "unmet_requirements": [],
-  "success": false,
+  "success": true,
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   1894
+   4609
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 621,
-    "llm_ms": 1867,
-    "tools_ms": 17,
-    "db_ms": 12,
+    "first_token_ms": 1948,
+    "llm_ms": 4558,
+    "tools_ms": 14,
+    "db_ms": 34,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002043,
-  "tokens": 6230,
+  "cost_usd": 0.002091,
+  "tokens": 6272,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Nothing in Hyderabad that fits your diet and allergies costs Rs 150 or less; the lowest price is Rs 184 (Idli Sambar from Chaat Darbar 34). Would you like to see options above Rs 150?"
+   "There's no dessert in Hyderabad that fits your diet and allergies, and no other dish costs Rs 150 or less; the lowest price is Rs 184 (Idli Sambar from Chaat Darbar 34). Would you like to see other dishes above Rs 150?"
   ],
   "errors": []
  },
@@ -1715,36 +1715,36 @@
   "unmet_requirements": [],
   "success": true,
   "turns": 2,
-  "tool_calls": 5,
+  "tool_calls": 4,
   "latency_ms": [
-   17593,
-   215
+   9316,
+   128
   ],
-  "llm_calls": 5,
+  "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 997,
-    "llm_ms": 17357,
-    "tools_ms": 147,
-    "db_ms": 97,
-    "db_queries": 43,
+    "first_token_ms": 5217,
+    "llm_ms": 9137,
+    "tools_ms": 149,
+    "db_ms": 101,
+    "db_queries": 41,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 202,
-    "db_ms": 111,
+    "tools_ms": 119,
+    "db_ms": 105,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.007317,
-  "tokens": 23377,
+  "cost_usd": 0.005179,
+  "tokens": 16375,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "1 x Chole Bhature (Combo) from Masala Kitchen 17\nTotal: Rs 228\nETA: ~38 minutes\nDelivery Address: Pune city centre\n\nShall I place this order?",
-   "Done! Order TG-153F62B0 is placed with Masala Kitchen 17: total Rs 228, arriving in about 38 min. I'll keep the status updated here."
+   "Order preview:\n- 1 x Chole Bhature (Combo) from Masala Kitchen 17 (Rs 228)\n\nTotal: Rs 228\nDelivery time: ~38 min\nDelivery address: Pune city centre\n\nShall I place this order?",
+   "Done! Order TG-0ED686D2 is placed with Masala Kitchen 17: total Rs 228, arriving in about 38 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1771,34 +1771,34 @@
   "turns": 2,
   "tool_calls": 4,
   "latency_ms": [
-   4492,
-   119
+   19113,
+   118
   ],
   "llm_calls": 4,
   "timings": [
    {
-    "first_token_ms": 915,
-    "llm_ms": 4285,
-    "tools_ms": 136,
-    "db_ms": 136,
-    "db_queries": 31,
+    "first_token_ms": 883,
+    "llm_ms": 18268,
+    "tools_ms": 827,
+    "db_ms": 144,
+    "db_queries": 33,
     "shortcut": false
    },
    {
     "first_token_ms": null,
     "llm_ms": 0,
-    "tools_ms": 111,
-    "db_ms": 101,
+    "tools_ms": 110,
+    "db_ms": 45,
     "db_queries": 19,
     "shortcut": true
    }
   ],
-  "cost_usd": 0.005118,
-  "tokens": 16048,
+  "cost_usd": 0.005111,
+  "tokens": 16039,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "Here is your order preview:\n\n- **2x** Hyderabadi Chicken Biryani (Large) from **Grill Darbar 108**\n- **Total:** Rs 456\n- **Delivery Time:** ~43 mins\n- **Delivery Address:** Chennai city centre\n\nShall I place this order?",
-   "Done! Order TG-5B504E8B is placed with Grill Darbar 108: total Rs 456, arriving in about 43 min. I'll keep the status updated here."
+   "Here is your order from Grill Darbar 108:\n\n- 2x Hyderabadi Chicken Biryani (Large) — Rs 456\n\n**Total:** Rs 456  \n**ETA:** ~43 minutes  \n**Delivery Address:** Chennai city centre  \n\nShall I place this order?",
+   "Done! Order TG-BF80FD84 is placed with Grill Darbar 108: total Rs 456, arriving in about 43 min. I'll keep the status updated here."
   ],
   "errors": []
  },
@@ -1828,24 +1828,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   12718
+   2535
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 7488,
-    "llm_ms": 12656,
-    "tools_ms": 14,
-    "db_ms": 47,
+    "first_token_ms": 1231,
+    "llm_ms": 2440,
+    "tools_ms": 17,
+    "db_ms": 76,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002177,
-  "tokens": 7001,
+  "cost_usd": 0.002272,
+  "tokens": 7206,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "What kind of Jain and gluten-free food would you like today?"
+   "What kind of food would you like? I can help you find some delicious Jain and gluten-free options like South Indian dishes, North Indian curries, or desserts!"
   ],
   "errors": []
  },
@@ -1875,24 +1875,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   6994
+   14628
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 5517,
-    "llm_ms": 6962,
-    "tools_ms": 21,
-    "db_ms": 12,
+    "first_token_ms": 6257,
+    "llm_ms": 14598,
+    "tools_ms": 14,
+    "db_ms": 14,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002254,
-  "tokens": 6393,
+  "cost_usd": 0.002272,
+  "tokens": 6400,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "We couldn't find any Chinese food in Mumbai that doesn't list soy.\n\nOption 1: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (cuisine: Street Food instead of Chinese)\nOption 2: Paneer Tikka Salad (Combo) from Dragon Point 62, Rs 270, 21 min (cuisine: Healthy instead of Chinese)\nOption 3: Sprouts Chaat (Special) from Tadka Co 86, Rs 483, 34 min (cuisine: Healthy instead of Chinese)\n\nWhich would you prefer?"
+   "I couldn't find any Chinese food in Mumbai that is free of soy. \n\nHere are the nearest alternatives:\n\nOption 1: Bhel Puri from Dosa Cafe 8, Rs 114, 62 min (cuisine: Street Food instead of Chinese)\nOption 2: Paneer Tikka Salad (Combo) from Dragon Point 62, Rs 270, 21 min (cuisine: Healthy instead of Chinese)\nOption 3: Sprouts Chaat (Special) from Tadka Co 86, Rs 483, 34 min (cuisine: Healthy instead of Chinese)\n\nWhich would you prefer?"
   ],
   "errors": []
  },
@@ -1918,21 +1918,21 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   2143
+   17611
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 1082,
-    "llm_ms": 2097,
-    "tools_ms": 33,
-    "db_ms": 25,
+    "first_token_ms": 4853,
+    "llm_ms": 17556,
+    "tools_ms": 36,
+    "db_ms": 31,
     "db_queries": 11,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.001868,
-  "tokens": 5948,
+  "cost_usd": 0.00187,
+  "tokens": 5949,
   "model": "gemini-3.5-flash-lite",
   "replies": [
    "Your cart is currently empty, so I'm not sure what you'd like two of! What would you like to order today?"
@@ -1965,24 +1965,24 @@
   "turns": 1,
   "tool_calls": 1,
   "latency_ms": [
-   5080
+   9132
   ],
   "llm_calls": 2,
   "timings": [
    {
-    "first_token_ms": 3655,
-    "llm_ms": 5046,
-    "tools_ms": 15,
-    "db_ms": 15,
+    "first_token_ms": 4670,
+    "llm_ms": 9092,
+    "tools_ms": 24,
+    "db_ms": 14,
     "db_queries": 5,
     "shortcut": false
    }
   ],
-  "cost_usd": 0.002329,
-  "tokens": 6437,
+  "cost_usd": 0.002307,
+  "tokens": 6428,
   "model": "gemini-3.5-flash-lite",
   "replies": [
-   "I couldn't find any egg fried rice because it contains egg, which is listed in your allergies. \n\nHere are some alternatives:\n\nOption 1: Idli Sambar from Chaat Darbar 34, Rs 184, 42 min (Idli Sambar instead of egg fried rice)\nOption 2: Paneer Biryani (Special) from Masala Point 100, Rs 286, 25 min (Paneer Biryani (Special) instead of egg fried rice)\nOption 3: Veg Dum Biryani (Combo) from Masala Point 100, Rs 286, 30 min (Veg Dum Biryani (Combo) instead of egg fried rice)\n\nWhich would you prefer?"
+   "I couldn't find egg fried rice because it contains egg, which is on your allergy list. \n\nHere are some alternatives:\n\nOption 1: Idli Sambar from Chaat Darbar 34, Rs 184, 42 min (changes dish to Idli Sambar)\nOption 2: Paneer Biryani (Special) from Masala Point 100, Rs 286, 25 min (changes dish to Paneer Biryani (Special))\nOption 3: Veg Dum Biryani (Combo) from Masala Point 100, Rs 286, 30 min (changes dish to Veg Dum Biryani (Combo))\n\nWhich would you prefer?"
   ],
   "errors": []
  }

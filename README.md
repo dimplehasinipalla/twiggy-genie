@@ -157,7 +157,7 @@ uvicorn app.main:app --reload
 Open http://127.0.0.1:8000. On startup the app creates its tables, loads `backend/data/*.json` and adds the demo accounts.
 
 ```powershell
-python -m pytest                        # 223 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
+python -m pytest                        # 224 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
 python scripts/mcp_smoke.py http://127.0.0.1:8000
 python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 ```
@@ -186,18 +186,18 @@ Results are reported for **feasible** and **infeasible** requests separately (5 
 
 All runs are against the **live site** with `gemini-3.5-flash-lite` on the free tier. Per-intent table: [`backend/evals/results.md`](backend/evals/results.md); MCP scenarios: [`backend/evals/mcp_results.md`](backend/evals/mcp_results.md).
 
-**Run 6 (23 Dec 2026): all 40 intents in one go, strict checks, on the live site (commit 1c62efd), with no provider errors.**
+**Run 7 (23 Dec 2026): all 40 intents in one go, strict checks, on the live site (commit 3ea0646), with no provider errors.**
 
-| Metric (run 6, 40 intents, strict checks) | Value |
+| Metric (run 7, 40 intents, strict checks) | Value |
 |---|---|
-| Task success | **39/40 (98%)**: feasible 35/35, infeasible 4/5 |
+| Task success | **39/40 (98%)**: feasible 34/35, infeasible 5/5 |
 | Constraint violations (allergen, diet, budget, order without a yes) | **0** |
 | Average tool calls per intent | 2.0 |
-| Latency per turn (median / p95) | 5.5 s / 13.1 s (run 5: 5.9 s / 24.4 s; run 4: 2.6 s / 26.8 s; run 2: 14.3 s / 53.3 s) |
-| Cost | $0.13 for all 40 intents (≈ $0.003 per intent) |
-| Turns answered in code, with no LLM call | 11 of 53 |
+| Latency per turn (median / p95) | 5.9 s / 20.5 s (run 6: 5.5 s / 13.1 s; run 5: 5.9 s / 24.4 s; run 4: 2.6 s / 26.8 s; run 2: 14.3 s / 53.3 s) |
+| Cost | $0.12 for all 40 intents (≈ $0.003 per intent) |
+| Turns answered in code, with no LLM call | 13 of 53 |
 
-Also on the live site, re-run after the latest deploy (plain-word failure messages, 5251e5d): hidden tests **17 passed, 1 skipped** (#9 needs the server clock), including the reviewer's three cases (#16 and #17 with the real model, #18 the cart's + button); MCP scenarios **22/22**.
+Also on the live site, on the same deploy (3ea0646): hidden tests **17 passed, 1 skipped** (#9 needs the server clock), including the reviewer's three cases (#16 and #17 with the real model, #18 the cart's + button); MCP scenarios **22/22**.
 
 **What the evals found, and what changed:**
 
@@ -210,7 +210,8 @@ Also on the live site, re-run after the latest deploy (plain-word failure messag
 | #2 re-checked on the live site after the fix | Passed ([`recheck_intent2.md`](backend/evals/recheck_intent2.md)) | The first re-check still failed: the model had added cuisine "North Indian" on its own, which matched nothing. | If a search is empty and its cuisine was never mentioned by the user, Genie retries once without it and says so in the result; a cuisine the user named is never dropped (`test_genie_drops_a_cuisine_the_user_never_asked_for`, `test_genie_keeps_a_cuisine_the_user_asked_for`). Re-check: Rava Upma, preview, yes, order placed. |
 | Live review by a person (after run 4) | 2 findings, no order placed | "Yes, make it two, but keep the total under Rs 300. Do not place the order." changed the cart to Rs 368 and showed a preview with an active "Yes, place it". "Two options under Rs 150" (none exist in Chennai) offered one dish and asked "which would you prefer?". | A limit in the message is enforced in code (refuse, roll back, no preview); only the latest preview is confirmable; cheapest / fastest / within-budget alternatives with a question that fits. See "Limits the user sets in a message". |
 | 5 | **40/40**, 0 violations, strict checks, complete (in two parts on one deploy: the network dropped after intent 17, so 18-40 were run again) | none | none |
-| 6 | **39/40**, 0 violations, strict checks, complete | #34 "a dessert under 150" (Hyderabad): Genie named the cheapest dish in the city, an Idli Sambar at Rs 184, and did not say that Hyderabad has no desserts at all. Caused by the "ask before pricier dishes" change made after run 5. | Being fixed: the question must say which food is missing, not only the price. |
+| 6 | **39/40**, 0 violations, strict checks, complete | #34 "a dessert under 150" (Hyderabad): Genie named the cheapest dish in the city, an Idli Sambar at Rs 184, and did not say that Hyderabad has no desserts at all. Caused by the "ask before pricier dishes" change made after run 5. | The question now says which food is missing before the price (`_missing_food`, `test_missing_food_is_named_before_the_price`). #34 passed in run 7. |
+| 7 | **39/40**, 0 violations, strict checks, complete | #4 "something nice": the model suggested a dish ("How about some delicious Paneer Butter Masala…?") instead of asking what kind of food is wanted. Nothing was added to the cart or ordered. | Open. The rule to ask first is in the prompt, not in code, so the model can miss it; #4 passed in runs 5 and 6. |
 | MCP suite, before the fixes | 18/21 on the live site | A Bengaluru user could add a Pune dish (ETA 2,205 min); a Rs 2,058 order was placed in one call; an older preview could still be placed. | Deliveries go only to the user's city: other cities' menus are browse-only, and their dishes are refused at add, preview and checkout (`WRONG_CITY`), with similar local restaurants suggested. The server runs the Rs 2,000 rule in two stages for every client. Only the newest preview can be placed. |
 
 Found while deploying: Gemini 3 models return a `thought_signature` with each tool call that must be sent back. Dropping it made every second model call fail with a 400 error. `genie._stream_completion` now keeps it, and a test covers it.
@@ -232,7 +233,7 @@ Run 2's median of 14.3 s did not follow the work done: one intent made 5 tool ca
 | 30 s per LLM call (was 60), 3 retries (was 4), and a 40 s budget per turn, after which Genie answers with what it found | No turn hangs for minutes |
 | The eval pauses 4 s between turns | Keeps the free tier under its per-minute limit, so the numbers measure Genie rather than the provider's backoff |
 
-Targets: median under 6 s, p95 under 15 s. **Measured in run 6 on the live site: median 5.5 s, p95 13.1 s (both met)**. Run 5 measured 5.9 s / 24.4 s and run 4 2.6 s / 26.8 s, so p95 moves with the free tier's load from one run to the next. The slow turns are model time, not ours: in the 2 of 53 turns over 15 s, MCP tools took at most 0.16 s; the rest was LLM calls. Median first streamed text: 1.4 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
+Targets: median under 6 s, p95 under 15 s. **Measured in run 7 on the live site: median 5.9 s (met), p95 20.5 s (not met)**. Run 6, the same day, measured 5.5 s / 13.1 s (both met), and run 5 5.9 s / 24.4 s, so p95 varies from run to run. The slow turns are mostly model time: in the 10 of 53 turns over 15 s, MCP tools took at most 0.83 s; the rest was LLM calls on the free tier. Median first streamed text: 1.6 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
 
 ## Deploy
 
