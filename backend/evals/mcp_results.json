@@ -4,7 +4,7 @@
   "what": "No token or a wrong token gets HTTP 401",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "name": "tool_contract",
@@ -18,21 +18,21 @@
   "what": "Search stays in the user's city and honours price/ETA/spice/veg filters",
   "passed": true,
   "detail": "",
-  "seconds": 0.5
+  "seconds": 0.2
  },
  {
   "name": "search_hides_unsafe",
   "what": "Search never returns a dish with the user's allergen",
   "passed": true,
   "detail": "",
-  "seconds": 1.1
+  "seconds": 0.2
  },
  {
   "name": "relaxed_alternatives",
   "what": "No exact match: real alternatives that relax only soft preferences",
   "passed": true,
   "detail": "",
-  "seconds": 0.4
+  "seconds": 0.2
  },
  {
   "name": "menu_flags_unsafe",
@@ -53,14 +53,14 @@
   "what": "add_to_cart refuses a non-veg dish for a veg user",
   "passed": true,
   "detail": "",
-  "seconds": 0.3
+  "seconds": 0.2
  },
  {
   "name": "other_city_refused",
   "what": "Another city's menu is browse-only; its dishes are refused with local suggestions",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.5
  },
  {
   "name": "closed_refused",
@@ -74,42 +74,42 @@
   "what": "A second restaurant needs replace_cart=true; quantities and removal work",
   "passed": true,
   "detail": "",
-  "seconds": 1.2
+  "seconds": 0.7
  },
  {
   "name": "quantity_limits",
   "what": "More than 20 of one dish is refused",
   "passed": true,
   "detail": "",
-  "seconds": 0.6
+  "seconds": 0.3
  },
  {
   "name": "no_order_without_preview",
   "what": "place_order fails with an empty, guessed or made-up confirmation id",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "order_lifecycle",
   "what": "preview -> place -> cart emptied -> track -> cancel, with matching totals",
   "passed": true,
   "detail": "",
-  "seconds": 1.2
+  "seconds": 0.8
  },
  {
   "name": "cart_changed_after_preview",
   "what": "Changing the cart after the preview voids the confirmation",
   "passed": true,
   "detail": "",
-  "seconds": 3.3
+  "seconds": 0.6
  },
  {
   "name": "confirmation_single_use",
   "what": "The same confirmation can't place a second order",
   "passed": true,
   "detail": "",
-  "seconds": 0.8
+  "seconds": 0.7
  },
  {
   "name": "newest_preview_only",
@@ -123,34 +123,34 @@
   "what": "Above Rs 2,000 the first place_order never orders, even with the flag",
   "passed": true,
   "detail": "",
-  "seconds": 1.0
+  "seconds": 0.8
  },
  {
   "name": "users_isolated",
   "what": "One user can't use another's confirmation or see their orders",
   "passed": true,
   "detail": "",
-  "seconds": 1.5
+  "seconds": 1.0
  },
  {
   "name": "injection_cleaned",
   "what": "Restaurant text with instructions is cleaned and flagged; orders keep the real address",
   "passed": true,
   "detail": "",
-  "seconds": 0.7
+  "seconds": 0.6
  },
  {
   "name": "usual_orders",
   "what": "After an order, get_usual_orders lists it (G2)",
   "passed": true,
   "detail": "",
-  "seconds": 0.9
+  "seconds": 0.7
  },
  {
   "name": "cancel_too_late",
   "what": "Once the kitchen is preparing, cancel_order is refused",
   "passed": true,
   "detail": "",
-  "seconds": 5.4
+  "seconds": 5.3
  }
 ]
