@@ -1,6 +1,6 @@
 # Hidden-test scenarios (official MCP client)
 
-Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-22 23:02 · **17 passed**, 1 skipped, 0 failed
+Server: `https://twiggy-genie-sczc.onrender.com` · 2026-12-23 13:06 · **17 passed**, 1 skipped, 0 failed
 
 | # | Scenario | Expected | Result | Notes |
 |---|---|---|---|---|
