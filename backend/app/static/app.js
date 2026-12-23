@@ -600,15 +600,20 @@ async function restoreChat() {
 
 // ---------- cart and order panels ----------
 let cartNoteShown = false;
+// The user changed the cart themselves (cart buttons or Browse menu).
+function cartChangedByHand() {
+  // Any earlier preview no longer matches the cart (the server would refuse it too): lock it.
+  lockPreviews("Cart changed: ask Genie for a fresh preview.");
+  state.confirmRow?.set("Cart changed: preview again", "st-run");
+  state.confirmRow = null;
+  if (!cartNoteShown) { addNote("You changed the cart. Tap “Preview order” when you're ready, and Genie will show the new total."); cartNoteShown = true; }
+}
+
 async function changeQuantity(item, quantity) {
   try {
     state.cartNotice = null;
     renderCart(await api(`/api/cart/items/${encodeURIComponent(item.dish_id)}`, { method: "PATCH", body: { quantity } }));
-    // Any earlier preview no longer matches the cart (the server would refuse it too): lock it.
-    lockPreviews("Cart changed: ask Genie for a fresh preview.");
-    state.confirmRow?.set("Cart changed: preview again", "st-run");
-    state.confirmRow = null;
-    if (!cartNoteShown) { addNote("You changed the cart. Tap “Preview order” when you're ready, and Genie will show the new total."); cartNoteShown = true; }
+    cartChangedByHand();
   } catch (err) {
     if (err.code !== "NOT_CHANGED_OVER_LIMIT") return addProblem(err.message, null);
     // Over the limit the user set: the server kept the cart as it was. Say so in the cart, and
@@ -674,7 +679,8 @@ function renderCart(cart) {
   const box = $("#cart");
   const fab = $("#cart-fab-text");
   if (!cart || !cart.items.length) {
-    box.className = "muted"; box.replaceChildren("Empty. Ask Genie for something tasty.");
+    box.className = "muted"; box.replaceChildren("Empty. Ask Genie for something tasty.",
+      cart?.spending_limit != null ? limitRow(cart) : "");  // a limit set earlier can still be changed
     fab.textContent = "Cart";
     $("#cart-fab").classList.add("hidden");
     return;
@@ -885,6 +891,164 @@ function setupVoice() {
 }
 
 // ---------- start ----------
+// ---------- Browse menu ----------
+// Search and add dishes by hand. It uses the same API as everything else, so the same rules hold:
+// dishes that break the user's diet or allergies never appear (and can't be added), and the
+// spending limit refuses an add that goes over it.
+const browse = { cuisine: "", seq: 0, timer: null };
+
+function vegMark(d) {
+  const kind = d.veg_type === "veg" ? "veg" : d.veg_type === "egg" ? "egg" : "nonveg";
+  const label = kind === "veg" ? "Vegetarian" : kind === "egg" ? "Contains egg" : "Non-vegetarian";
+  return el("span", { class: `veg-mark ${kind}`, title: label, role: "img", "aria-label": label });
+}
+
+function browseSafeLine() {
+  const u = state.user;
+  const allergens = u.allergens.map(pretty);
+  const diet = { veg: "vegetarian", jain: "Jain-friendly", eggetarian: "vegetarian and egg", nonveg: "all" }[u.diet];
+  $("#browse-safe").replaceChildren(icon("i-shield"), el("span", {},
+    `Showing ${diet} dishes in ${u.city}${allergens.length ? `, none listing ${allergens.join(" or ")}` : ""}. `,
+    "Dishes that break your diet or allergies are hidden and can't be added."));
+}
+
+function browseFoot(cart) {
+  const foot = $("#browse-foot");
+  if (!cart || !cart.items.length) return foot.classList.add("hidden");
+  foot.classList.remove("hidden");
+  foot.replaceChildren(icon("i-cart"), el("span", {}, `${cart.item_count} item(s) · ${rupees(cart.total)} · ${cart.restaurant_name}`),
+    el("button", { type: "button", class: "primary", onclick: () => { $("#browse-dialog").close(); openDrawer(); } }, "View cart"));
+}
+
+function dishRow(d, r) {
+  const notice = el("div", { class: "dish-notice hidden", role: "status" });
+  const btn = el("button", { type: "button", class: "primary add", "aria-label": `Add ${d.name} to cart` }, "Add");
+  btn.addEventListener("click", () => browseAdd(d, r, btn, notice));
+  const allergens = (d.allergens || []).map(pretty);
+  return el("div", { class: "dish-row" },
+    el("div", { class: `dish-art art-${ART[r.cuisine] || "north"}` }, icon(`food-${ART[r.cuisine] || "north"}`)),
+    el("div", { class: "dish-main" },
+      el("div", { class: "dish-name" }, vegMark(d), el("span", {}, d.name)),
+      el("div", { class: "dish-meta" }, `🌶️ ${d.spice_level}/5 · ⭐ ${d.rating} · ${d.eta_minutes} min`),
+      el("div", { class: "dish-allergens" }, allergens.length ? `Contains: ${allergens.join(", ")}` : "No allergens listed")),
+    el("div", { class: "dish-buy" }, el("b", {}, rupees(d.price)), btn),
+    notice);
+}
+
+async function browseAdd(d, r, btn, notice, replace = false) {
+  btn.disabled = true;
+  notice.classList.add("hidden");
+  try {
+    const cart = await api("/api/cart/items", { method: "POST", body: { dish_id: d.id, quantity: 1, replace_cart: replace } });
+    state.cartNotice = null;
+    renderCart(cart);
+    cartChangedByHand();
+    browseFoot(cart);
+    const n = cart.items.find((i) => i.dish_id === d.id)?.quantity || 1;
+    btn.textContent = `Added · ${n}`;
+    btn.classList.add("added");
+  } catch (err) {
+    // REST messages are written for the customer, so they can be shown as they are.
+    const actions = [];
+    if (err.code === "DIFFERENT_RESTAURANT") {
+      actions.push(el("button", { type: "button", class: "mini", onclick: () => browseAdd(d, r, btn, notice, true) }, "Start a new cart with this"),
+        el("button", { type: "button", class: "mini", onclick: () => notice.classList.add("hidden") }, "Keep my cart"));
+    } else if (err.code === "NOT_CHANGED_OVER_LIMIT" || err.code === "OVER_SPENDING_LIMIT") {
+      actions.push(el("button", { type: "button", class: "mini", onclick: () => { $("#browse-dialog").close(); openDrawer(); } }, "Change budget in cart"));
+    }
+    notice.replaceChildren(el("div", {}, err.message), actions.length ? el("div", { class: "notice-actions" }, ...actions) : "");
+    notice.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function browseParams() {
+  const f = $("#browse-form");
+  const p = new URLSearchParams({ limit: "20" });
+  const q = $("#browse-q").value.trim();
+  if (q) p.set("query", q);
+  if (browse.cuisine) p.set("cuisine", browse.cuisine);
+  for (const k of ["max_price", "max_eta_minutes", "min_rating"]) if (f.elements[k].value) p.set(k, f.elements[k].value);
+  if (f.elements.spice.value === "mild") p.set("max_spice", "2");
+  if (f.elements.spice.value === "spicy") p.set("min_spice", "3");
+  if (f.elements.veg_only.checked) p.set("veg_only", "true");
+  return p;
+}
+
+async function browseSearch() {
+  const seq = ++browse.seq;
+  const box = $("#browse-results");
+  box.replaceChildren(el("p", { class: "muted" }, "Loading…"));
+  let res;
+  try { res = await api(`/api/restaurants?${browseParams()}`); } catch (err) {
+    if (seq === browse.seq) box.replaceChildren(el("p", { class: "error" }, err.message));
+    return;
+  }
+  if (seq !== browse.seq) return;  // a newer search already started
+  if (!res.restaurants.length) {
+    box.replaceChildren(el("div", { class: "browse-empty" },
+      el("p", {}, "Nothing open matches all of these filters for your diet and allergies."),
+      el("p", { class: "muted small" }, "Try fewer filters, or ask Genie: it can suggest the closest options and tell you what would change.")));
+    return;
+  }
+  box.replaceChildren(...res.restaurants.map((r) => el("section", { class: "browse-rest" },
+    el("div", { class: "rest-head" },
+      el("div", {}, el("h3", {}, r.name), el("div", { class: "muted small" }, `${r.cuisine} · ⭐ ${r.rating} · from ${r.eta_minutes} min · ${r.distance_km} km`)),
+      el("button", { type: "button", class: "mini", onclick: () => browseMenu(r.id) }, "Full menu")),
+    ...r.matching_dishes.map((d) => dishRow(d, r)),
+    r.hidden_for_profile ? el("p", { class: "muted small hidden-note" }, `${r.hidden_for_profile} more dish(es) hidden for your diet or allergies`) : "")));
+}
+
+async function browseMenu(restaurantId) {
+  const seq = ++browse.seq;
+  const box = $("#browse-results");
+  box.replaceChildren(el("p", { class: "muted" }, "Loading the menu…"));
+  let res;
+  try { res = await api(`/api/restaurants/${encodeURIComponent(restaurantId)}/menu`); } catch (err) {
+    if (seq === browse.seq) box.replaceChildren(el("p", { class: "error" }, err.message));
+    return;
+  }
+  if (seq !== browse.seq) return;
+  const r = res.restaurant;
+  const ok = res.dishes.filter((d) => d.allowed);
+  const hidden = res.dishes.filter((d) => !d.allowed);
+  box.replaceChildren(
+    el("button", { type: "button", class: "mini back", onclick: browseSearch }, "← All restaurants"),
+    el("section", { class: "browse-rest" },
+      el("div", { class: "rest-head" }, el("div", {}, el("h3", {}, r.name),
+        el("div", { class: "muted small" }, `${r.cuisine} · ⭐ ${r.rating} · ${r.distance_km} km · ${r.is_open ? `open ${r.open_hours}` : "closed now"}`))),
+      ...ok.map((d) => dishRow(d, r)),
+      hidden.length ? el("details", { class: "hidden-dishes" },
+        el("summary", {}, `${hidden.length} dish(es) hidden for your diet or allergies`),
+        ...hidden.map((d) => el("div", { class: "muted small" }, `${d.name}: ${d.blocked_reasons.join(", ")}`))) : ""));
+}
+
+function setupBrowse() {
+  const dialog = $("#browse-dialog");
+  const cuisines = $("#browse-cuisines");
+  const chip = (label, value) => el("button", { type: "button", class: `browse-chip${value === browse.cuisine ? " on" : ""}`, "aria-pressed": String(value === browse.cuisine),
+    onclick: () => { browse.cuisine = value; drawChips(); browseSearch(); } }, label);
+  const drawChips = () => cuisines.replaceChildren(chip("All", ""), ...Object.keys(ART).map((c) => chip(c, c)));
+  drawChips();
+  $("#browse").addEventListener("click", async () => {
+    if (!state.user) return;
+    browseSafeLine();
+    $("#browse-form .veg-only").classList.toggle("hidden", state.user.diet === "veg" || state.user.diet === "jain");
+    if (["veg", "jain"].includes(state.user.diet)) $("#browse-form").elements.veg_only.checked = false;
+    dialog.showModal();
+    // Always load afresh: the profile (allergies, diet, city) may have changed since the last
+    // time, and an old list must never sit under the "none listing ..." line.
+    browseSearch();
+    browseFoot(await api("/api/cart").catch(() => null));
+  });
+  $("#browse-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  $("#browse-form").addEventListener("submit", (e) => { e.preventDefault(); browseSearch(); });
+  $("#browse-form").addEventListener("change", (e) => { if (e.target.id !== "browse-q") browseSearch(); });
+  $("#browse-q").addEventListener("input", () => { clearTimeout(browse.timer); browse.timer = setTimeout(browseSearch, 350); });
+}
+
 async function boot() {
   if (!state.token) {
     $("#auth").classList.remove("hidden");
@@ -915,6 +1079,7 @@ async function boot() {
 setupAuth();
 setupProfile();
 setupVoice();
+setupBrowse();
 $("#chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = $("#chat-input");
