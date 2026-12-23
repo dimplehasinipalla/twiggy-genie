@@ -22,7 +22,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model and trade-off
 |---|---|---|
 | M1 Auth and profile (signup, login, logout, profile with address, diet, allergens, budget; per-user data) | ✅ | `routers/auth.py`, `security.py` |
 | M2 Commerce API (filters for cuisine, veg, price, rating, spice and ETA; ETA = prep + distance-based travel; menus; carts; lifecycle simulator; closed restaurants refused) | ✅ | `services/`, `routers/commerce.py` |
-| M3 MCP server (8 tools, typed input and output schemas, per-user bearer auth, `place_order` needs a valid unexpired confirmation id) | ✅ | `mcp_server.py` |
+| M3 MCP server (the 8 required tools plus 5 more, typed input and output schemas, per-user bearer auth, `place_order` needs a valid unexpired confirmation id) | ✅ | `mcp_server.py` |
 | M4 Genie (multi-turn edits, one clarifying question when ambiguous, always previews and waits for "yes") | ✅ | `agent/`, `static/` |
 | M5 Guardrails in code (allergens, diet, second confirmation above Rs 2,000, injected restaurant text ignored) | ✅ | `guardrails.py`, `services/orders.py`, `agent/policy.py` |
 | M6 Evals (25+ intents end to end: success, violations, tool calls, latency, cost) | ✅ script; results below | `evals/run_evals.py` |
@@ -109,6 +109,7 @@ The user's choice is enforced in code: in the turn where a search found no exact
 "Yes, make it two, but keep the total under Rs 300. Do not place the order." A reviewer testing the live site found that the model explained the Rs 368 correctly but still changed the cart and showed a preview. Now this is enforced in code (`agent/genie.py`, `agent/policy.py`), whatever the model does:
 
 * **Browse menu (web).** The *Menu* button beside the mic opens a panel to search dishes and restaurants, filter by cuisine, price, delivery time, rating and spice, open a full menu and add dishes by hand. It has no API of its own: it calls the same search, menu and cart endpoints, so diet and allergy filtering, one restaurant per cart and the spending limit all hold. The list is loaded afresh each time the panel opens, so a profile change can never leave an old, unsafe list on screen. Food pictures are drawn cuisine icons, not photos. Tests: `tests/test_browse.py`.
+* **Failures are explained in plain words.** Every call the web page makes goes through one function (`request()` in `static/app.js`): no connection, a restarting server, an ended login, a rejected form field and a reply cut off half-way each get their own message. A cut-off reply is only offered "Try again" when no cart or order step had run. Signing out clears the page, so the next person on the same device never sees the last one's order. Tests: `tests/test_web_page.py`.
 * **Customer wording and agent instructions are kept apart.** Every business error (`app/errors.py`) has a `message` for the customer and a `hint` for an AI agent (what to call next). The REST API, which the web page shows, returns only the message; MCP tools and Genie get both. (Found in live review: the cart showed "Tell the user exactly that… (set_spending_limit)".) The web app's files are served with `Cache-Control: no-cache`, so a browser never keeps an old `app.js` after a deploy.
 * **A limit the user states is saved and holds everywhere.** "Keep the total under Rs 300", "raise my limit to 400" or "my budget is 600" saves a spending limit for the next order (`services/limits.py`, table `spending_limits`); "remove my limit" removes it; placing an order clears it. It is checked in the service layer, so chat, the web cart's +/- buttons and every MCP client get the same answer: a change that raises the total over the limit is refused with `NOT_CHANGED_OVER_LIMIT` and the cart stays exactly as it was (lowering is always allowed), and `preview_order` / `place_order` over it fail with `OVER_SPENDING_LIMIT`. Only the user changes it: in chat, with *Change* / *Remove* / *Raise limit to Rs N* in the web cart, or with the `set_spending_limit` MCP tool. Genie may call that tool only with an amount the user wrote in their message. The usual budget in the profile stays a soft warning.
 * A price in a search ("something spicy under Rs 300"; "under 30 minutes" is a time, not money; "under Rs 150 each" is per dish) is a hard rule for that turn. A cart change that would break it is refused with the exact numbers (Rs 368, Rs 68 over); an `add_to_cart` that went over is rolled back. The cart stays exactly as it was, and no preview is made in that turn.
@@ -156,7 +157,7 @@ uvicorn app.main:app --reload
 Open http://127.0.0.1:8000. On startup the app creates its tables, loads `backend/data/*.json` and adds the demo accounts.
 
 ```powershell
-python -m pytest                        # 67 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
+python -m pytest                        # 223 tests: API, guardrails, MCP, agent (with a scripted fake LLM)
 python scripts/mcp_smoke.py http://127.0.0.1:8000
 python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 ```

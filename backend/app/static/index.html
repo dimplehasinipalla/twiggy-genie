@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Twiggy Genie</title>
   <meta name="description" content="Order food by chatting with Genie: dishes that list your allergens are filtered out, and nothing is ordered without your yes.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -214,7 +215,7 @@
           <button type="button" id="browse" class="browse-btn" title="Browse restaurants and dishes yourself" aria-label="Browse menu" aria-haspopup="dialog"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
           <button type="button" id="mic" class="mic" title="Tap and speak your order" aria-label="Speak your order" aria-pressed="false"><svg><use href="#i-mic"/></svg></button>
           <button type="button" id="mic-lang" class="mic-lang" title="Voice language: English (tap for Hindi)">EN</button>
-          <input id="chat-input" autocomplete="off" aria-label="Message Genie" placeholder="e.g. something spicy under Rs 300 in 30 minutes">
+          <input id="chat-input" maxlength="2000" autocomplete="off" aria-label="Message Genie" placeholder="e.g. something spicy under Rs 300 in 30 minutes">
           <button class="primary" type="submit" id="send">Send</button>
         </form>
       </div>

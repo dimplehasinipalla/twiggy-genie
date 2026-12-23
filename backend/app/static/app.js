@@ -64,18 +64,48 @@ const rupees = (n) => `Rs ${Number(n).toLocaleString("en-IN")}`;
 const pretty = (s) => String(s).replaceAll("_", " ");
 const scrollDown = () => { const m = $("#messages"); m.scrollTop = m.scrollHeight; };
 
+// What people see when a request fails: never "Failed to fetch", "HTTP 502" or validator wording.
+const FIELD_HELP = {
+  email: "Please enter a full email address, like name@example.com.",
+  password: "Please use a password of 8 to 128 characters.",
+  default_budget: "Please enter your budget as a whole number, up to Rs 1,00,000.",
+  budget: "Please enter your budget as a whole number, up to Rs 1,00,000.",
+  message: "That message is too long. Please shorten it and send it again.",
+};
+function failure(res, data) {
+  let text = data.message || (typeof data.detail === "string" ? data.detail : "");
+  if (Array.isArray(data.detail)) {
+    const fields = [...new Set(data.detail.map((d) => d.loc?.[1]))];
+    text = fields.map((f) => FIELD_HELP[f] || `Please check the ${pretty(f || "details")} and try again.`).join(" ");
+  }
+  if (res.status >= 500 && !text) text = "Genie is restarting. Please try again in a minute.";
+  const err = new Error(text || "Sorry, something went wrong. Please try again.");
+  err.code = data.error;
+  err.status = res.status;
+  return err;
+}
+
+// fetch, with a clear message when there is no connection, and a sign-in prompt when the login has ended.
+async function request(path, options) {
+  const token = state.token;
+  let res;
+  try { res = await fetch(path, options); } catch {
+    throw new Error("Can't reach Genie. Please check your internet connection and try again.");
+  }
+  if (res.ok) return res;
+  const err = failure(res, await res.json().catch(() => ({})));
+  if (res.status === 401 && token) {
+    err.message = "Your session has ended. Please sign in again.";
+    if (state.token === token) signedOut(err);
+  }
+  throw err;
+}
+
 async function api(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (state.token) headers.Authorization = `Bearer ${state.token}`;
-  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const detail = data.message || (Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail);
-    const err = new Error(detail || `HTTP ${res.status}`);
-    err.code = data.error;
-    throw err;
-  }
-  return data;
+  const res = await request(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  return res.json().catch(() => ({}));
 }
 
 // Read a Server-Sent Events stream from fetch (EventSource can't send the Authorization header).
@@ -158,12 +188,45 @@ const profileText = (p) =>
 
 function showAuthError(e) { $("#auth-error").textContent = e.message; }
 
+// Runs a sign-in form once: a second tap while it is working must not create a second request.
+async function submitOnce(form, action) {
+  const button = form.querySelector("button[type=submit]");
+  if (button.disabled) return;
+  const label = button.textContent;
+  $("#auth-error").textContent = "";
+  button.disabled = true;
+  button.textContent = "One moment…";
+  try { await action(); } catch (err) { showAuthError(err); } finally { button.disabled = false; button.textContent = label; }
+}
+
+// Nothing of one person's session may stay on the page for the next one.
+function clearSession() {
+  localStorage.removeItem("tg_session");
+  Object.assign(state, { sessionId: null, trackingOrder: null, confirmRow: null, cartNotice: null });
+  cartNoteShown = false;
+  $("#messages").replaceChildren();
+  $("#order").className = "muted";
+  $("#order").replaceChildren("No active order");
+  closeDrawer();
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+}
+
+function signedOut(err) {
+  localStorage.removeItem("tg_token");
+  Object.assign(state, { token: null, user: null });
+  clearSession();
+  boot();
+  if (err) showAuthError(err);
+}
+
 function setupAuth() {
   document.querySelectorAll("#auth form, #profile-form").forEach(fillProfileInputs);
   $("#personas").replaceChildren(...PERSONAS.map((p) => {
     const b = el("button", { type: "button", class: "persona" },
       icon(`food-${p.art}`), el("div", {}, el("b", {}, p.name), el("small", {}, profileText(p))), el("span", { class: "go" }, "Start"));
     b.addEventListener("click", async () => {
+      if (b.getAttribute("aria-busy")) return;
+      $("#auth-error").textContent = "";
       b.setAttribute("aria-busy", "true");
       try {
         const { token } = await api("/api/eval/token", { method: "POST", body: { city: p.city, diet: p.diet, allergens: p.allergens, budget: p.budget } });
@@ -182,25 +245,26 @@ function setupAuth() {
   $("#demo-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    try {
+    await submitOnce(f, async () => {
       const { token } = await api("/api/eval/token", {
         method: "POST",
         body: { city: f.city.value, diet: f.diet.value, allergens: checked(f), budget: Number(f.budget.value) || 500 },
       });
       await signedIn(token);
-    } catch (err) { showAuthError(err); }
+    });
   });
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    try {
-      const r = await api("/api/auth/login", { method: "POST", body: { email: e.target.email.value, password: e.target.password.value } });
+    const f = e.target;
+    await submitOnce(f, async () => {
+      const r = await api("/api/auth/login", { method: "POST", body: { email: f.email.value, password: f.password.value } });
       await signedIn(r.token);
-    } catch (err) { showAuthError(err); }
+    });
   });
   $("#signup-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
-    try {
+    await submitOnce(f, async () => {
       const r = await api("/api/auth/signup", {
         method: "POST",
         body: {
@@ -209,15 +273,14 @@ function setupAuth() {
         },
       });
       await signedIn(r.token);
-    } catch (err) { showAuthError(err); }
+    });
   });
 }
 
 async function signedIn(token) {
+  clearSession();
   state.token = token;
   localStorage.setItem("tg_token", token);
-  localStorage.removeItem("tg_session");
-  state.sessionId = null;
   await boot();
 }
 
@@ -455,18 +518,20 @@ async function send(text, retrying = false, label = null) {
   let reply = "";
   const calls = {};
   const turn = { search: null, searchArgs: null, preview: null, ordered: false, confirmTotal: null };
+  const token = state.token;
+  let finished = false;          // the reply arrived completely
+  let changedSomething = false;  // a cart or order step already ran, so repeating the message isn't safe
 
   try {
-    const res = await fetch("/api/chat", {
+    const res = await request("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.token}` },
       body: JSON.stringify({ message: text, session_id: state.sessionId }),
     });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.detail || data.message || `HTTP ${res.status}`);
-    }
     await readSSE(res, (ev) => {
+      if (state.token !== token) return;  // someone else signed in while this reply was arriving
+      if (["done", "error"].includes(ev.type)) finished = true;
+      if (["add_to_cart", "update_cart_item", "clear_cart", "place_order", "cancel_order"].includes(ev.name)) changedSomething = true;
       if (ev.type === "session") {
         state.sessionId = ev.session_id;
         localStorage.setItem("tg_session", ev.session_id);
@@ -527,9 +592,21 @@ async function send(text, retrying = false, label = null) {
         if (ev.reply) speak(ev.reply, viaVoice);
       }
     });
+    if (!finished) throw new Error("cut off");
   } catch (err) {
     clearStatus();
-    addProblem(err.message || "Sorry, something went wrong. Please try again.", text);
+    if (state.token === token) {
+      bubble?.classList.remove("typing");
+      act.finish();
+      if (!act.tools) act.root.remove();
+      const cutOff = !finished && !err.status && (act.tools || reply || err.message === "cut off");
+      if (!cutOff) addProblem(err.message, err.status === 422 ? null : text);
+      else {
+        api("/api/cart").then(renderCart).catch(() => {});
+        if (changedSomething) addProblem("The connection dropped before Genie finished. Please check your cart and order before asking again.", null);
+        else addProblem("The connection dropped before Genie finished. Please try again.", text);
+      }
+    }
   } finally {
     clearStatus();
     state.busy = false;
@@ -730,16 +807,24 @@ function renderOrder(order) {
 async function trackOrder(orderId) {
   if (state.trackingOrder === orderId) return;
   state.trackingOrder = orderId;
-  try {
-    const res = await fetch(`/api/orders/${orderId}/events`, { headers: { Authorization: `Bearer ${state.token}` } });
-    let first = true;
-    await readSSE(res, (order) => {
-      renderOrder(order);
-      if (!first) addNote(`Order ${order.order_id}: ${pretty(order.status).toLowerCase()}`);
-      first = false;
-    });
-  } catch { /* tracking is best-effort */ }
-  if (state.trackingOrder === orderId) state.trackingOrder = null;
+  const token = state.token;
+  const current = () => state.token === token && state.trackingOrder === orderId;
+  let status = null;
+  // Phones drop the live stream when the screen locks: connect again until the order ends.
+  for (let tries = 0; tries < 20 && current() && !["DELIVERED", "CANCELLED"].includes(status); tries++) {
+    if (tries) await new Promise((r) => setTimeout(r, 3000));
+    if (!current()) return;
+    try {
+      const res = await request(`/api/orders/${orderId}/events`, { headers: { Authorization: `Bearer ${token}` } });
+      await readSSE(res, (order) => {
+        if (!current()) return;
+        renderOrder(order);
+        if (status && order.status !== status) addNote(`Order ${order.order_id}: ${pretty(order.status).toLowerCase()}`);
+        status = order.status;
+      });
+    } catch { /* try again */ }
+  }
+  if (current()) state.trackingOrder = null;
 }
 
 // Mobile: the cart and order panels slide up as a drawer.
@@ -1057,10 +1142,12 @@ async function boot() {
   }
   try {
     state.user = await api("/api/me");
-  } catch {
-    localStorage.removeItem("tg_token");
-    state.token = null;
-    return boot();
+  } catch (err) {
+    if (!state.token) return;  // the login had ended: signedOut() already showed the sign-in page
+    // No connection, or the server is restarting: keep the login, so reloading carries on from here.
+    $("#auth").classList.remove("hidden");
+    $("#app").classList.add("hidden");
+    return showAuthError(err);
   }
   $("#auth").classList.add("hidden");
   $("#app").classList.remove("hidden");
@@ -1093,9 +1180,6 @@ $("#close-drawer").addEventListener("click", closeDrawer);
 $("#drawer-backdrop").addEventListener("click", closeDrawer);
 $("#logout").addEventListener("click", async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch { /* already gone */ }
-  localStorage.removeItem("tg_token");
-  localStorage.removeItem("tg_session");
-  state.token = null;
-  boot();
+  if (state.token) signedOut();
 });
 boot();
