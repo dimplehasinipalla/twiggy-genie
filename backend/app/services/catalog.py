@@ -115,6 +115,15 @@ def _ask(options: list, cannot_be_met: list[str], city: str) -> str:
     return "I couldn't find anything close. Would you like to try a different dish or cuisine, or change your budget or delivery time?"
 
 
+def _missing_food(cannot_be_met: list[str], query: str | None, cuisine: str | None) -> str:
+    """The food asked for, when no safe dish in the city is that food at any price; else ""."""
+    if "dish" in cannot_be_met and query:
+        return query
+    if "cuisine" in cannot_be_met and cuisine:
+        return "dessert" if cuisine.strip().lower() == "desserts" else f"{cuisine.strip()} food"
+    return ""
+
+
 def _meaningful(tokens: list[str], restaurants: list) -> list[str]:
     def in_names(t: str) -> bool:
         return any(t in f"{r.name} {r.cuisine} {d.name}".lower() for r in restaurants for d in r.dishes)
@@ -213,11 +222,21 @@ def search_restaurants(
             # Nothing at all costs that little: every option would cost more than the user asked
             # for. Say what the lowest price is and ask before showing pricier dishes.
             low = min(options, key=lambda o: (o.price, o.eta_minutes))
-            ask = (
-                f"Nothing in {user.city} that fits your diet and allergies costs Rs {max_price} or less; the lowest "
-                f"price is Rs {low.price} ({low.dish_name} from {low.restaurant_name}). "
-                f"Would you like to see options above Rs {max_price}?"
-            )
+            lowest = f"the lowest price is Rs {low.price} ({low.dish_name} from {low.restaurant_name})"
+            food = _missing_food(cannot_be_met, query, cuisine)
+            if food:
+                # The food itself isn't there either: say that first. Naming only the price would
+                # suggest that paying more gets it.
+                ask = (
+                    f"There's no {food} in {user.city} that fits your diet and allergies, and no other dish "
+                    f"costs Rs {max_price} or less; {lowest}. "
+                    f"Would you like to see other dishes above Rs {max_price}?"
+                )
+            else:
+                ask = (
+                    f"Nothing in {user.city} that fits your diet and allergies costs Rs {max_price} or less; "
+                    f"{lowest}. Would you like to see options above Rs {max_price}?"
+                )
             options = []
             note += " Don't suggest any dish above the user's price until they say yes to this question."
         else:

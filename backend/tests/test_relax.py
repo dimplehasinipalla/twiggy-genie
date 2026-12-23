@@ -206,6 +206,23 @@ def test_nothing_at_that_price_asks_before_showing_pricier_dishes(client):
     assert found["ask"].endswith("Would you like to see options above Rs 150?")
 
 
+def test_missing_food_is_named_before_the_price(client):
+    """Eval run 6, #34: "a dessert under 150" in Hyderabad. The reply named the cheapest dish in the
+    city (an Idli Sambar) and never said that Hyderabad has no desserts, at any price."""
+    token = eval_token(client, diet="veg", allergens=["tree_nut"], city="Hyderabad")
+    assert search(client, token, cuisine="Desserts")["count"] == 0  # none at any price
+    for params in ({"cuisine": "Desserts"}, {"query": "dessert"}, {"query": "dessert", "cuisine": "Desserts"}):
+        found = search(client, token, max_price=150, **params)
+        assert found["ask"].startswith("There's no dessert in Hyderabad"), (params, found["ask"])
+        assert found["ask"].endswith("Would you like to see other dishes above Rs 150?")
+        assert found["alternatives"] == []
+
+    # The food exists but costs more: the price is the only thing missing.
+    chennai = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai")
+    assert search(client, chennai, query="chilli paneer")["count"] > 0
+    assert search(client, chennai, query="chilli paneer", max_price=150)["ask"].startswith("Nothing in Chennai")
+
+
 def test_genie_cannot_add_a_pricier_dish_before_the_user_agrees(client):
     token = eval_token(client, diet="veg", allergens=["peanut"], city="Chennai", budget=300)
     cheapest = min(
