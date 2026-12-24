@@ -60,7 +60,22 @@ function icon(id, cls = "") {
   svg.append(use);
   return svg;
 }
-const rupees = (n) => `Rs ${Number(n).toLocaleString("en-IN")}`;
+const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
+function applyTheme(dark) {
+  document.documentElement.classList.toggle("dark", dark);
+  for (const button of document.querySelectorAll(".theme")) {
+    button.setAttribute("aria-pressed", String(dark));
+    button.title = dark ? "Use light mode" : "Use dark mode";
+    button.textContent = dark ? "☀" : "☾";
+  }
+}
+applyTheme(localStorage.getItem("tg_theme") === "dark");
+document.querySelectorAll(".theme").forEach(button => button.addEventListener("click", () => {
+  const dark = !document.documentElement.classList.contains("dark");
+  applyTheme(dark);
+  localStorage.setItem("tg_theme", dark ? "dark" : "light");
+}));
+
 const pretty = (s) => String(s).replaceAll("_", " ");
 const scrollDown = () => { const m = $("#messages"); m.scrollTop = m.scrollHeight; };
 
@@ -353,8 +368,8 @@ function makeActivity() {
   const time = el("span", { class: "time" }, "");
   const devList = el("div");
   const dev = el("details", { class: "dev" }, el("summary", {}, "Developer view: MCP calls"), devList);
-  const root = el("div", { class: "activity", "aria-label": "Genie activity" },
-    el("div", { class: "activity-head" }, "Genie activity", time), table, dev);
+  const root = el("details", { open: "", class: "activity", "aria-label": "Genie activity" },
+    el("summary", { class: "activity-head" }, "Genie activity", time), table, dev);
   const row = (label, tool, status, cls) => {
     const st = el("td", { class: `st ${cls}` }, status);
     const tr = el("tr", {}, el("td", {}, label, tool ? [" ", el("code", {}, tool)] : []), st);
@@ -410,6 +425,10 @@ function dishCard({ dish, restaurant, art, badge, why, actions }) {
       el("div", {}, badge ? el("span", { class: "badge" }, badge) : "", el("h3", {}, dish.name),
         el("div", { class: "where" }, `${restaurant.name} · ⭐ ${restaurant.rating ?? dish.rating}`))),
     el("div", { class: "rec-facts" }, el("span", {}, rupees(dish.price)), el("span", {}, icon("i-scooter"), `${dish.eta_minutes} min`)),
+    dish.veg_type ? el("div", { class: "diet-tags" },
+      vegMark(dish), dish.veg_type === "veg" ? "Veg" : dish.veg_type === "egg" ? "Egg" : "Non-veg",
+      dish.jain_friendly ? el("strong", {}, "Jain-friendly") : "",
+      el("small", {}, dish.allergens?.length ? "Contains " + dish.allergens.map(pretty).join(", ") : "No allergens listed")) : "",
     why, state.user.allergens.length ? el("p", { class: "caution" }, CAUTION) : "",
     el("div", { class: "rec-actions" }, ...actions));
 }
@@ -428,7 +447,7 @@ function renderRecs(search, args) {
     box.append(dishCard({
       dish: d, restaurant: r, art: ART[r.cuisine] || "north", why,
       actions: [
-        el("button", { class: "primary", type: "button", onclick: () => send(`Add 1 × ${d.name} from ${r.name} [${d.id}]`, false, `Add 1 × ${d.name} from ${r.name}`) }, "Add to cart"),
+        el("button", { class: "primary", type: "button", onclick: () => send(`Add 1 × ${d.name} from ${r.name} [${d.id}]`, false, `Add 1 × ${d.name} from ${r.name}`) }, "+ Add to cart"),
         el("button", { type: "button", onclick: () => { compare.classList.toggle("hidden"); compare.scrollIntoView({ block: "nearest" }); } }, "Compare"),
         el("button", { type: "button", onclick: () => why.classList.toggle("hidden") }, "Why this dish?"),
       ],
@@ -501,6 +520,7 @@ function showOptions(options) {
 // label: what the chat bubble shows when the sent text carries an internal id.
 async function send(text, retrying = false, label = null) {
   if (state.busy || !text.trim()) return;
+  $("#welcome")?.remove();
   state.busy = true;
   $("#send").disabled = true;
   $("#suggestions").replaceChildren();
@@ -653,15 +673,36 @@ function newChat() {
   state.sessionId = null;
   localStorage.removeItem("tg_session");
   $("#messages").replaceChildren();
-  const name = state.user?.name && !/^eval/i.test(state.user.name) ? `, ${state.user.name.split(" ")[0]}` : "";
-  addMessage("assistant", `Hi${name}! I'm **Genie**. Tell me what you feel like eating: a dish, a cuisine, a budget or how fast you need it.`);
+  $("#suggestions").replaceChildren();
+  $("#messages").append(el("section", { id: "welcome" },
+    icon("genie", "host"),
+    el("h1", {}, "What are you ", el("em", {}, "craving?")),
+    el("p", {}, "Tell me a dish, a budget or a delivery time. I’ll ask before placing your order."),
+    el("div", { id: "quick", "aria-label": "Try a request" }),
+    el("button", { type: "button", class: "explore", onclick: () => $("#browse").click() },
+      icon("i-menu"), "Explore dishes", " →")));
   loadSuggestions();
 }
 
 // Quick prompts built on the server for this user: city, diet, allergens, usual orders, time of day.
 async function loadSuggestions() {
+  const user = state.user;
+  const quick = $("#quick");
   let tips = FALLBACK_SUGGESTIONS;
   try { tips = (await api("/api/suggestions")).suggestions; } catch { /* keep the fallback */ }
+  if (user !== state.user || quick !== $("#quick") || state.busy) return;
+  if (quick) {
+    const foods = [
+      [/biryani/i, "biryani"], [/dosa|idli|uttapam|vada/i, "south"], [/light|healthy|salad|millet/i, "healthy"],
+      [/sweet|dessert|ice cream/i, "desserts"], [/noodles|chinese|chilli/i, "chinese"], [/paneer|dal|roti/i, "north"],
+    ];
+    quick.replaceChildren(...tips.map(s => {
+      const art = foods.find(([test]) => test.test(s))?.[1] || "street";
+      return el("button", { type: "button", onclick: () => send(s) },
+        el("span", { class: "art-" + art }, icon("food-" + art)), s.replace(/Rs (?=\d)/g, "₹"));
+    }));
+    return;
+  }
   $("#suggestions").replaceChildren(...tips.map((s) => el("button", { type: "button", onclick: () => send(s) }, s)));
 }
 
@@ -755,17 +796,32 @@ function limitRow(cart) {
   return row;
 }
 
+// Distinguish the profile budget from the enforced limit for this cart.
+function budgetMeter(cart) {
+  const cap = cart?.spending_limit ?? state.user?.default_budget;
+  if (!(cap > 0)) return "";
+  const spent = cart?.total ?? 0;
+  const label = cart?.spending_limit != null ? "Order limit" : "Profile budget";
+  return el("div", { class: spent > cap ? "budget over" : "budget" },
+    el("div", { class: "line" }, label, el("strong", {}, rupees(cap))),
+    el("progress", { max: cap, value: Math.min(spent, cap), "aria-label": label + " used" }),
+    el("span", {}, rupees(Math.abs(cap - spent)) + (spent > cap ? " over budget" : " remaining")));
+}
+
 function renderCart(cart) {
   const box = $("#cart");
   const fab = $("#cart-fab-text");
   if (!cart || !cart.items.length) {
-    box.className = "muted"; box.replaceChildren("Empty. Ask Genie for something tasty.",
+    box.className = "muted"; box.replaceChildren(
+      el("div", { class: "empty-cart" }, icon("i-cart"), el("strong", {}, "Your cart is empty"),
+        el("button", { type: "button", onclick: () => { closeDrawer(); $("#browse").click(); } }, "Browse dishes")),
+      budgetMeter(cart),
       cart?.spending_limit != null ? limitRow(cart) : "");  // a limit set earlier can still be changed
     fab.textContent = "Cart";
     $("#cart-fab").classList.add("hidden");
     return;
   }
-  fab.textContent = `${cart.item_count} item(s) · ${rupees(cart.total)}`;
+  fab.textContent = `${cart.item_count} ${cart.item_count === 1 ? "item" : "items"} · ${rupees(cart.total)}`;
   $("#cart-fab").classList.remove("hidden");
   box.className = "";
   box.replaceChildren(
@@ -781,6 +837,7 @@ function renderCart(cart) {
         el("button", { type: "button", class: "mini", onclick: () => changeQuantity(i, 0) }, "Remove")))),
     el("div", { class: "line total" }, el("span", {}, "Total"), el("span", {}, rupees(cart.total))),
     cart.eta_minutes ? el("div", { class: "muted small" }, `Arrives in about ${cart.eta_minutes} min`) : "",
+    budgetMeter(cart),
     ...cart.warnings.map((w) => el("div", { class: "warn" }, w)),
     state.cartNotice ? limitNotice(cart) : "",
     limitRow(cart),
@@ -800,7 +857,7 @@ function renderOrder(order) {
     order.status === "CANCELLED"
       ? el("div", { class: "warn" }, "Cancelled")
       : el("ul", { class: "steps" }, ...STEPS.map((s, i) =>
-          el("li", { class: `${i <= reached ? "done" : ""} ${i === reached ? "current" : ""}` }, pretty(s).toLowerCase()))),
+          el("li", { "aria-current": i === reached ? "step" : null, class: `${i <= reached ? "done" : ""} ${i === reached ? "current" : ""}` }, pretty(s).toLowerCase()))),
     order.minutes_remaining ? el("div", { class: "muted small" }, `About ${order.minutes_remaining} min to go`) : "",
     order.can_cancel ? el("div", { class: "cart-actions" }, el("button", { type: "button", onclick: () => send(`Cancel order ${order.order_id}`) }, "Cancel order")) : "",
   );
@@ -1010,7 +1067,7 @@ function browseFoot(cart) {
 
 function dishRow(d, r) {
   const notice = el("div", { class: "dish-notice hidden", role: "status" });
-  const btn = el("button", { type: "button", class: "primary add", "aria-label": `Add ${d.name} to cart` }, "Add");
+  const btn = el("button", { type: "button", class: "primary add", "aria-label": `Add ${d.name} to cart` }, "+ Add");
   btn.addEventListener("click", () => browseAdd(d, r, btn, notice));
   const allergens = (d.allergens || []).map(pretty);
   return el("div", { class: "dish-row" },

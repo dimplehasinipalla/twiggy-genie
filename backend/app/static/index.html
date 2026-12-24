@@ -116,18 +116,18 @@
   <section id="auth" class="landing hidden">
     <header class="landing-top">
       <div class="brand"><svg class="brand-genie"><use href="#genie"/></svg><span>Twiggy <b>Genie</b></span></div>
-      <nav class="landing-links"><a href="#mcp-note">For AI assistants (MCP)</a></nav>
+      <nav class="landing-links"><button type="button" class="theme" aria-label="Dark mode"></button><a href="#mcp-note">For AI assistants (MCP)</a></nav>
     </header>
 
     <div class="landing-grid">
       <div class="hero">
-        <p class="eyebrow">Food delivery, by conversation</p>
+        <p class="eyebrow">English &amp; Hinglish · 6 cities</p>
         <h1>Hungry? <span>Just ask Genie.</span></h1>
-        <p class="lead">Say what you feel like eating, in English or Hinglish, typed or spoken. Genie finds it, checks it against your diet and allergies, and orders only when you say yes.</p>
+        <p class="lead">Tell Genie your cravings, budget and delivery time. Review your meal before you say yes.</p>
         <ul class="promises">
-          <li><svg><use href="#i-shield"/></svg><div><b>Allergy filter</b><span>Dishes listing your allergens are blocked in code</span></div></li>
-          <li><svg><use href="#i-hand"/></svg><div><b>Your yes, always</b><span>No order without a preview you approve</span></div></li>
-          <li><svg><use href="#i-scooter"/></svg><div><b>Live tracking</b><span>From kitchen to your door</span></div></li>
+          <li><svg><use href="#i-shield"/></svg><div><b>Allergy filter</b><span>Excludes dishes listing your allergens</span></div></li>
+          <li><svg><use href="#i-hand"/></svg><div><b>You confirm first</b><span>No order without a preview you approve</span></div></li>
+          <li><svg><use href="#i-scooter"/></svg><div><b>Live tracking</b><span>Follow each simulated step</span></div></li>
           <li><svg><use href="#i-mic"/></svg><div><b>Order by voice</b><span>English or Hindi</span></div></li>
         </ul>
         <div class="plates" aria-hidden="true">
@@ -139,7 +139,7 @@
 
       <div class="auth-card">
         <h2>Start in one click</h2>
-        <p class="muted">Pick a demo profile. Each one is a fresh account with its own diet, allergies and city.</p>
+        <p class="muted">Choose a demo profile to start a fresh session. You can edit your preferences anytime.</p>
         <div id="personas" class="personas"></div>
 
         <details class="custom">
@@ -199,6 +199,7 @@
         <span id="profile-line"></span><svg><use href="#i-edit"/></svg>
       </button>
       <div class="actions">
+        <button type="button" class="theme" aria-label="Dark mode"></button>
         <label class="toggle" title="Read Genie's replies aloud"><input type="checkbox" id="speak-toggle"> <span>Read aloud</span></label>
         <button id="new-chat" class="ghost" type="button">New chat</button>
         <button id="logout" class="ghost" type="button">Log out</button>
@@ -215,7 +216,7 @@
           <button type="button" id="browse" class="browse-btn" title="Browse restaurants and dishes yourself" aria-label="Browse menu" aria-haspopup="dialog"><svg><use href="#i-menu"/></svg><span>Menu</span></button>
           <button type="button" id="mic" class="mic" title="Tap and speak your order" aria-label="Speak your order" aria-pressed="false"><svg><use href="#i-mic"/></svg></button>
           <button type="button" id="mic-lang" class="mic-lang" title="Voice language: English (tap for Hindi)">EN</button>
-          <input id="chat-input" maxlength="2000" autocomplete="off" aria-label="Message Genie" placeholder="e.g. something spicy under Rs 300 in 30 minutes">
+          <input id="chat-input" maxlength="2000" autocomplete="off" aria-label="Message Genie" placeholder="Ask Genie for a meal…">
           <button class="primary" type="submit" id="send">Send</button>
         </form>
       </div>
