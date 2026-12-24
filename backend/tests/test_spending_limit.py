@@ -208,3 +208,18 @@ def test_rest_error_messages_never_tell_an_agent_what_to_call(client):
 def test_web_files_are_rechecked_after_a_deploy(client):
     for path in ("/", "/app.js", "/style.css"):
         assert client.get(path).headers["cache-control"] == "no-cache"
+
+
+def test_a_search_price_does_not_authorise_raising_a_saved_limit(client):
+    token, _ = _user_with_one_dish(client, limit=300)
+    llm = FakeLLM([[("set_spending_limit", {"limit": 400})], "OK."])
+    events = turn(token, "Show options under Rs 400 each", llm)
+    assert not results(events, "set_spending_limit")[0]["ok"]
+    assert client.get("/api/cart", headers=auth(token)).json()["spending_limit"] == 300
+
+
+def test_negative_limit_instructions_preserve_the_saved_amount(client):
+    token, _ = _user_with_one_dish(client, limit=300)
+    for message in ("Don't remove my limit", "Do not raise my limit to 400"):
+        turn(token, message, FakeLLM(["OK."]))
+        assert client.get("/api/cart", headers=auth(token)).json()["spending_limit"] == 300

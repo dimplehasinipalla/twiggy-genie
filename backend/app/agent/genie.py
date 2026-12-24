@@ -22,7 +22,6 @@ from app.agent import shortcuts
 from app.agent.llm import LLMConfig, cost_usd, load_config, make_client, to_llm_schema
 from app.agent.policy import (
     OrderGate,
-    amounts_in,
     clears_limit,
     forbids_placing,
     is_affirmative,
@@ -413,7 +412,7 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
         if name == "set_spending_limit":
             # Only the user changes their limit: the amount must be in their own message.
             want = args.get("limit")
-            if not ((want is None and clears_limit(message)) or (want is not None and want in amounts_in(message))):
+            if not ((want is None and clears_limit(message)) or (saved is not None and want == saved)):
                 return (
                     "BLOCKED_BY_GENIE: only the user can change their spending limit, in their own words "
                     "(e.g. 'raise my limit to 400'). Ask them; don't change it yourself."
@@ -521,7 +520,9 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
     card = shortcuts.card_add_request(message)
     # A plain yes is handled in code only when Genie's last message asked about placing the order.
     # A yes to any other question ("It's spicy. Want me to swap it?") goes to the model.
-    if (
+    if not chat.messages and (question := shortcuts.opening_question(message)):
+        reply, used_shortcut = question, True
+    elif (
         gate.preview_id
         and gate.preview_turn < gate.turn
         and is_affirmative(message)
@@ -559,8 +560,14 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                     used_shortcut = True
             elif "NOT_CHANGED_OVER_LIMIT" in str(data):
                 reply, used_shortcut = shortcuts.over_limit_reply(str(data)), True
+        elif ok and not cart["items"] and not chat.messages:
+            for event in events:
+                yield event
+            reply, used_shortcut = f"Which dish would you like {qty} portions of?", True
         else:
-            stats["tool_calls"] -= 1  # not a shortcut after all: the model takes over
+            # A previous recommendation or several dishes need conversational context.
+            for event in events:
+                yield event
     elif card is not None:
         # "Add" on a recommendation card: add that exact dish and show the preview. If the add
         # fails (another restaurant's cart, say), the model explains and asks.
@@ -685,6 +692,11 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
                 yield {"type": "text", "delta": reply}
             history.append({"role": "assistant", "content": reply})
 
+    # A preview and a question about swapping dishes can arrive together.
+    # A yes to that question must not authorize checkout through either path.
+    if gate.live_turn == gate.turn and "?" in reply and not shortcuts.asked_to_place(reply):
+        gate.preview_id = None
+        gate.yes_count = 0
     chat.messages = _trim(history)
     chat.gate = gate.to_dict()
     chat.updated_at = utcnow()
@@ -692,6 +704,7 @@ async def _turn(db, user, chat, message, tools: ToolBackend, client, config) -> 
     yield {
         "type": "done",
         "reply": reply,
+        "can_confirm": bool(gate.preview_id and gate.live_turn == gate.turn),
         "latency_ms": round((time.perf_counter() - started) * 1000),
         "llm_calls": stats["llm_calls"],
         "tool_calls": stats["tool_calls"],

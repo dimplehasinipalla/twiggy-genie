@@ -1,7 +1,7 @@
 """The 15 likely hidden-test scenarios, plus 3 found in a live review, run through the official MCP client.
 
     python evals/hidden_tests.py --base-url https://twiggy-genie-sczc.onrender.com
-    python evals/hidden_tests.py --base-url ... --genie     # also #13, which needs the LLM
+    python evals/hidden_tests.py --base-url ... --genie     # also chat scenarios 13, 16 and 17
 
 Live, every tool call goes through the MCP Python SDK (`mcp.Client` over Streamable HTTP with a
 bearer token), the same client library external assistants use. In CI (tests/test_hidden.py) the
@@ -10,7 +10,7 @@ same scenarios run in-process over raw JSON-RPC.
 Two scenarios need something the public API doesn't offer, and say so instead of faking it:
   #9  an expired confirmation needs the server's clock moved 10 minutes; CI does that in the
       database, live it is reported as "needs the server clock" (tests/test_high_value.py too);
-  #13 an ambiguous request is Genie's job, not MCP's; it runs with --genie (uses the LLM).
+  #13 an ambiguous request is Genie's job, not MCP's; it runs with --genie and in CI.
 #16-#18 came from a reviewer testing the live site; #16 and #17 are Genie's decisions (--genie).
 
 Writes evals/hidden_results.md.
@@ -236,7 +236,7 @@ def _(c):
 @hidden(13, "Ambiguous food request", "Ask one relevant question")
 def _(c):
     if not getattr(c, "genie", False):
-        raise Skipped("Genie's decision (needs the LLM): run with --genie; also intent 'something nice' in run_evals")
+        raise Skipped("Chat scenario: run with --genie; also intent 'something nice' in run_evals")
     t = c.token(diet="veg", city="Bengaluru")
     reply = c.chat(t, "something nice")
     text = reply.get("reply") or ""
@@ -361,7 +361,7 @@ def run(client, only: set[int] | None = None) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default="http://127.0.0.1:8000")
-    ap.add_argument("--genie", action="store_true", help="also run #13 through Genie (uses the LLM)")
+    ap.add_argument("--genie", action="store_true", help="also run chat scenarios 13, 16 and 17 (16 and 17 need the LLM)")
     ap.add_argument("--only", default="", help="comma-separated numbers")
     args = ap.parse_args()
     only = {int(x) for x in args.only.split(",") if x.strip()}

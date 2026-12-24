@@ -48,12 +48,12 @@ There are three surfaces: REST for the web app, MCP for any assistant, and chat 
 **Genie orders.**
 `POST /api/chat`
 → load the chat history and the OrderGate state
-→ ask the LLM with the 11 MCP tool schemas
+→ handle unambiguous shortcuts or give the model the 13 MCP tool schemas
 → for each tool call: `OrderGate.check()` → `mcp.call_tool()` (the same registry as `/mcp`) → `OrderGate.record_tool()`
 → stream every step to the browser as SSE (text, status, each tool call and its result with its duration, cart, order)
 → save the history.
 
-Two requests skip the LLM, because their meaning is certain: a plain "yes" right after Genie asked to place a preview, and a card's *Add to cart* (`Add 1 × Dish from Restaurant [D0123]`). Both run the same MCP tools through the same OrderGate. The browser builds its cards and the "Genie activity" panel from the tool results it was sent, so what the user sees is what the tools returned, not a summary written by the model.
+Genie handles common vague openers, simple quantity edits, card selections and clear confirmations in code. All commerce actions still go through OrderGate and MCP. The final chat event includes `can_confirm` so the web app can hide checkout when the latest question concerns a different action. The browser builds its cards and the "Genie activity" panel from the tool results it was sent, so what the user sees is what the tools returned, not a summary written by the model.
 
 ## Data model
 
@@ -101,7 +101,7 @@ erDiagram
 
 ## How Genie decides to ask or act
 
-The system prompt sets the policy, and the tools make it practical:
+Genie checks the entire opening message for vague requests in English or Hinglish. For a quantity alone it checks the cart first. A later message can refer to a previous suggestion, so the model receives the conversation history when context is needed.
 
 - **Ask one question** when the request names no food at all ("something nice") or refers to something that doesn't exist ("make it two" with an empty cart).
 - **Act** whenever there's enough to search on. Filters come from the words: "spicy" → `min_spice 3`, "under Rs 300" → `max_price` plus a check on the cart total, "in 30 minutes" → `max_eta_minutes`. Where the user didn't say, Genie picks the best rated and fastest dish rather than asking.

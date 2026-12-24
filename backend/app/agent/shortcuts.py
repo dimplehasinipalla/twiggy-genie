@@ -5,10 +5,31 @@
 2. "make it two" / "quantity do kar do" with one dish in the cart: change the quantity and
    show a fresh preview.
 
+3. An opening food request without any specifics gets one clarifying question.
+
 Everything else goes to the model. The replies are short templates in plain words.
 """
 
 import re
+
+# Match the entire opening request. Extra details (a dish, diet, price or ETA)
+# belong to the normal search flow. Follow-ups can rely on conversation history.
+_VAGUE_FOOD = re.compile(
+    r"(?:(?:can you|could you|please|pls|suggest|recommend|order|get|give|show|find|me|i want|i need) )*"
+    r"(?:surprise me|(?:something|anything)(?: (?:nice|good|yummy|delicious|tasty|to eat))?|"
+    r"(?:some )?food|i(?:'m| am) hungry)(?: please)?"
+)
+_VAGUE_HINGLISH = re.compile(r"kuch(?: (?:ac+h+a|badiya|badhiya|tasty))?(?: (?:batao|khilao|suggest karo))?")
+
+
+def opening_question(message: str) -> str | None:
+    text = " ".join(message.casefold().replace("’", "'").split()).strip(" .!?,")
+    if _VAGUE_FOOD.fullmatch(text):
+        return "What kind of food are you in the mood for — spicy, light or sweet?"
+    if _VAGUE_HINGLISH.fullmatch(text):
+        return "Kya khaana pasand karenge — spicy, halka ya meetha?"
+    return None
+
 
 _NUMBERS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
@@ -48,7 +69,12 @@ def card_add_request(message: str) -> tuple[int, str] | None:
 def asked_to_place(reply: str) -> bool:
     """Did Genie's last message ask whether to place the order (so a plain yes answers that)?"""
     text = (reply or "").lower()
-    return "?" in text and ("place" in text or "order karu" in text or "order kar" in text)
+    # Match the actual question, excluding earlier sentences and words like "replace".
+    question = re.split(r"[.!?]", text.rsplit("?", 1)[0])[-1]
+    return "?" in text and bool(re.search(
+        r"\b(?:(?:(?:shall|should|can|may) i |(?:want|like) me to )?(?:place|confirm) (?:it|(?:this|the|your) order)|"
+        r"proceed with (?:this|the|your) order|order (?:karu+n?|kar doon|kar du+n?))\b", question
+    ))
 
 
 def _money(n: int) -> str:

@@ -171,15 +171,24 @@ _CLEAR_LIMIT = re.compile(
 )
 
 
+_NEGATED_LIMIT_CHANGE = re.compile(
+    r"\b(?:do not|don'?t|never)\s+(?:please\s+)?"
+    r"(?:remove|clear|drop|forget|ignore|lift|cancel|change|raise|increase|lower|set|reduce)\b", re.I
+)
+
+
 def stated_limit(message: str) -> int | None:
     """A limit for the whole order, to save: 'keep the total under Rs 300', 'raise my limit to 400'."""
+    if _NEGATED_LIMIT_CHANGE.search((message or "").replace("’", "'")):
+        return None
     cap = spending_cap(message)
     return cap if cap is not None and _SAVED_LIMIT_WORDS.search(message or "") else None
 
 
 def clears_limit(message: str) -> bool:
     """'Remove my limit', 'no limit', 'ignore the budget cap'."""
-    return bool(_CLEAR_LIMIT.search((message or "").replace("’", "'")))
+    text = (message or "").replace("’", "'")
+    return not _NEGATED_LIMIT_CHANGE.search(text) and bool(_CLEAR_LIMIT.search(text))
 
 
 def amounts_in(message: str) -> set[int]:

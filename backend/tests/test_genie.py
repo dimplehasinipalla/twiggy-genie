@@ -215,12 +215,12 @@ def test_allergen_refusal_reaches_the_model(client):
 
 def test_system_prompt_carries_profile_and_history_persists(client):
     token = eval_token(client, diet="jain", allergens=["gluten"], city="Delhi")
-    llm = FakeLLM(["What would you like to eat?", "Got it."])
-    sid = turn(token, "something nice", llm)[0]["session_id"]
+    llm = FakeLLM(["Got it."])
+    events = turn(token, "something nice", llm)
+    turn(token, "dal", llm, events[0]["session_id"])
     system = llm.seen[0][0]["content"]
     assert "Diet: jain" in system and "gluten" in system and "Delhi" in system
-    turn(token, "dal", llm, sid)
-    assert [m["content"] for m in llm.seen[1] if m["role"] == "user"] == ["something nice", "dal"]
+    assert [m["content"] for m in llm.seen[0][1:]] == ["something nice", events[-1]["reply"], "dal"]
 
 
 def test_chat_sessions_are_private(client):
@@ -611,6 +611,7 @@ def test_make_it_two_updates_and_previews_without_the_model(client):
     assert not results(events, "place_order") and orders_of(token) == 0
     done = events[-1]
     assert done["llm_calls"] == 0 and done["timings"]["shortcut"]
+    assert done["can_confirm"]
     assert "2 x Mysore Masala Dosa" in done["reply"] and "above your usual budget of Rs 500" in done["reply"]
     assert done["reply"].endswith("Shall I place it anyway, or would you like to change it?")
 
@@ -748,3 +749,55 @@ def test_a_yes_only_confirms_the_preview_in_genies_last_reply(client):
     turn(token, "show it again", llm, sid)
     placed = turn(token, "yes", llm, sid)  # a yes right after a fresh preview works
     assert results(placed, "place_order")[0]["ok"] and orders_of(token) == 1
+
+
+def test_vague_openers_ask_once_without_guessing(client):
+    from tests.conftest import auth
+
+    for message in ("something nice", "Please suggest something good!", "Surprise me", "Kuch accha batao"):
+        token = eval_token(client)
+        llm = FakeLLM(["How about Paneer Butter Masala?"])
+        events = turn(token, message, llm)
+        done = events[-1]
+        assert done["reply"].count("?") == 1
+        assert done["llm_calls"] == done["tool_calls"] == 0
+        assert client.get("/api/cart", headers=auth(token)).json()["items"] == []
+        assert not orders_of(token)
+
+
+def test_specific_preferences_still_reach_model(client):
+    for message in ("something spicy", "surprise me under Rs 300", "something nice with paneer"):
+        llm = FakeLLM(["I can look for that."])
+        assert turn(eval_token(client), message, llm)[-1]["llm_calls"] == 1
+
+
+def test_quantity_without_a_dish_asks_before_acting(client):
+    token = eval_token(client)
+    events = turn(token, "make it two", FakeLLM(["Two portions of dosa?"]))
+    assert results(events, "view_cart")[0]["ok"]
+    assert events[-1]["llm_calls"] == 0
+    assert events[-1]["reply"].count("?") == 1
+    assert not results(events, "add_to_cart")
+
+
+def test_replace_is_not_a_placement_question():
+    from app.agent.shortcuts import asked_to_place
+
+    assert not asked_to_place("Would you like to replace the dosa?")
+    assert not asked_to_place("I couldn't place the order. Want to edit the cart?")
+    assert asked_to_place("Total Rs 343. Shall I place it?")
+
+
+def test_yes_to_replacement_cannot_place_a_preview_from_the_same_reply(client):
+    token = eval_token(client)
+    llm = FakeLLM([
+        [("add_to_cart", {"dish_id": "D0001"}), ("preview_order", {})],
+        "This dosa costs Rs 343. Would you like to replace it?",
+        [("place_order", {"confirmation_id": "{cid}"})],
+        "Which dish would you prefer?",
+    ])
+    first = turn(token, "masala dosa", llm)
+    assert not first[-1]["can_confirm"]
+    events = turn(token, "yes", llm, first[0]["session_id"])
+    assert not results(events, "place_order")[0]["ok"]
+    assert not orders_of(token)

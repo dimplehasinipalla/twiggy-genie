@@ -584,7 +584,10 @@ async function send(text, retrying = false, label = null) {
         act.understanding.set("✅ Done", "st-ok");
         act.finish();
         if (!act.tools) act.root.remove();  // a plain answer needs no activity box
-        if (turn.preview && !turn.ordered) renderPreview(turn.preview);
+        if (ev.can_confirm === false && (turn.preview || turn.confirmTotal) && !turn.ordered) {
+          state.confirmRow?.set("Review your cart and request a fresh preview", "st-run");
+          state.confirmRow = null;
+        } else if (turn.preview && !turn.ordered) renderPreview(turn.preview);
         else if (turn.confirmTotal && !turn.ordered) renderHighValueConfirm(turn.confirmTotal);
         else if (turn.search?.count && !turn.ordered) renderRecs(turn.search, turn.searchArgs);
         else if (turn.search?.alternatives?.length) { renderAlternatives(turn.search); showOptions(turn.search.alternatives); }
