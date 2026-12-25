@@ -10,8 +10,23 @@ const FALLBACK_SUGGESTIONS = ["Something spicy under Rs 300 in 30 minutes", "A l
 const STEPS = ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 const ART = {
   "Biryani": "biryani", "South Indian": "south", "North Indian": "north", "Chinese": "chinese",
-  "Healthy": "healthy", "Seafood": "seafood", "Desserts": "desserts", "Street Food": "street",
+  "Healthy": "healthy", "Seafood": "table", "Desserts": "icecream", "Street Food": "street",
 };
+// Photos illustrate the dish or cuisine. Only catalogue fields drive dietary labels.
+const FOOD_PHOTOS = [
+  [/biryani/i, "biryani"], [/dosa|uttapam/i, "south"], [/idli|upma|medu vada/i, "idli"],
+  [/pav bhaji|vada pav|dabeli/i, "street"], [/thali|chole|paratha/i, "thali"],
+  [/khichdi|salad|sprouts|light|healthy/i, "healthy"], [/grilled|bowl/i, "bowl"],
+  [/tikka/i, "grill"], [/chilli|manchurian|kung pao/i, "chilli"],
+  [/paneer|kadai/i, "north"], [/fried rice|noodle|jeera rice|lemon rice/i, "chinese"],
+  [/chicken|masala|dal|curry|rogan/i, "curry"], [/chaat|puri|snack/i, "snack"],
+  [/sweet|dessert|cream|brownie|custard|rasmalai|jamun|chikki/i, "icecream"],
+];
+function foodPhoto(label, fallback = "feast", cls = "") {
+  const key = FOOD_PHOTOS.find(([pattern]) => pattern.test(label))?.[1] || fallback;
+  return el("img", { class: cls, alt: "", loading: "lazy", decoding: "async", src: "/photos/" + key + ".webp" });
+}
+
 // One-click demo profiles (each creates a fresh test account with POST /api/eval/token).
 const PERSONAS = [
   { name: "Priya", diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 400, art: "south" },
@@ -238,7 +253,10 @@ function setupAuth() {
   document.querySelectorAll("#auth form, #profile-form").forEach(fillProfileInputs);
   $("#personas").replaceChildren(...PERSONAS.map((p) => {
     const b = el("button", { type: "button", class: "persona" },
-      icon(`food-${p.art}`), el("div", {}, el("b", {}, p.name), el("small", {}, profileText(p))), el("span", { class: "go" }, "Start"));
+      foodPhoto("", p.art), el("div", { class: "identity" },
+        el("b", {}, p.name, el("span", {}, p.city)),
+        el("small", {}, DIETS[p.diet], " · ", p.allergens.length ? "No " + p.allergens.map(pretty).join(", ") : "No allergies", " · ", rupees(p.budget))),
+      el("span", { class: "go", "aria-hidden": "true" }));
     b.addEventListener("click", async () => {
       if (b.getAttribute("aria-busy")) return;
       $("#auth-error").textContent = "";
@@ -255,6 +273,7 @@ function setupAuth() {
   document.querySelectorAll("[data-open]").forEach((link) => link.addEventListener("click", () => {
     for (const id of ["login-form", "signup-form"]) $(`#${id}`).classList.toggle("hidden", id !== link.dataset.open);
     $("#auth-error").textContent = "";
+    if (!$(`#${link.dataset.open}`).classList.contains("hidden")) $(`#${link.dataset.open} input`).focus();
   }));
 
   $("#demo-form").addEventListener("submit", async (e) => {
@@ -319,7 +338,7 @@ function showStatus(text) {
 
 // A friendly "couldn't answer" card with a one-tap retry. No retryText (daily limit) = no button.
 function addProblem(message, retryText) {
-  const card = el("div", { class: "msg problem" }, icon("genie", "problem-icon"), el("span", {}, message));
+  const card = el("div", { class: "msg problem" }, icon("i-shield", "problem-icon"), el("span", {}, message));
   if (retryText) {
     card.append(el("button", { class: "retry", type: "button", onclick: () => { if (state.busy) return; card.remove(); send(retryText, true); } }, "Try again"));
   }
@@ -421,7 +440,7 @@ const CAUTION = "Allergen details come from the restaurant's listing. Kitchens c
 function dishCard({ dish, restaurant, art, badge, why, actions }) {
   return el("article", { class: "rec" },
     el("div", { class: "rec-top" },
-      el("div", { class: `rec-art art-${art}` }, icon(`food-${art}`)),
+      foodPhoto(dish.name, art, "rec-art"),
       el("div", {}, badge ? el("span", { class: "badge" }, badge) : "", el("h3", {}, dish.name),
         el("div", { class: "where" }, `${restaurant.name} · ⭐ ${restaurant.rating ?? dish.rating}`))),
     el("div", { class: "rec-facts" }, el("span", {}, rupees(dish.price)), el("span", {}, icon("i-scooter"), `${dish.eta_minutes} min`)),
@@ -439,7 +458,7 @@ function renderRecs(search, args) {
   if (rs.length === 1) rs[0].matching_dishes.slice(0, 3).forEach((d) => picks.push([d, rs[0]]));
   else rs.slice(0, 3).forEach((r) => picks.push([r.matching_dishes[0], r]));
   if (!picks.length) return;
-  const box = el("section", { class: "recs", "aria-label": "Recommendations" }, el("div", { class: "recs-title" }, "Genie's picks for you"));
+  const box = el("section", { class: "recs", "aria-label": "Recommendations" }, el("div", { class: "recs-title" }, "Genie’s picks", el("small", {}, "Illustrative photos")));
   let compare = null;
   picks.forEach(([d, r], i) => {
     const why = whyTable(d, args);
@@ -675,12 +694,14 @@ function newChat() {
   $("#messages").replaceChildren();
   $("#suggestions").replaceChildren();
   $("#messages").append(el("section", { id: "welcome" },
-    icon("genie", "host"),
-    el("h1", {}, "What are you ", el("em", {}, "craving?")),
-    el("p", {}, "Tell me a dish, a budget or a delivery time. I’ll ask before placing your order."),
-    el("div", { id: "quick", "aria-label": "Try a request" }),
-    el("button", { type: "button", class: "explore", onclick: () => $("#browse").click() },
-      icon("i-menu"), "Explore dishes", " →")));
+    el("div", { class: "banner" },
+      el("div", { class: "kicker" }, "✦   Twiggy Genie"),
+      el("h1", {}, "What are you ", el("em", {}, "craving?")),
+      el("p", {}, "Tell me your budget, tastes and timing. Or explore the menu yourself."),
+      el("button", { type: "button", class: "explore", onclick: () => $("#browse").click() },
+        icon("i-menu"), "Explore dishes", " →")),
+    el("div", { class: "picks-title" }, el("h2", {}, "Start a conversation"), el("small", {}, "Illustrative photos")),
+    el("div", { id: "quick", "aria-label": "Try a request" })));
   loadSuggestions();
 }
 
@@ -692,15 +713,10 @@ async function loadSuggestions() {
   try { tips = (await api("/api/suggestions")).suggestions; } catch { /* keep the fallback */ }
   if (user !== state.user || quick !== $("#quick") || state.busy) return;
   if (quick) {
-    const foods = [
-      [/biryani/i, "biryani"], [/dosa|idli|uttapam|vada/i, "south"], [/light|healthy|salad|millet/i, "healthy"],
-      [/sweet|dessert|ice cream/i, "desserts"], [/noodles|chinese|chilli/i, "chinese"], [/paneer|dal|roti/i, "north"],
-    ];
-    quick.replaceChildren(...tips.map(s => {
-      const art = foods.find(([test]) => test.test(s))?.[1] || "street";
-      return el("button", { type: "button", onclick: () => send(s) },
-        el("span", { class: "art-" + art }, icon("food-" + art)), s.replace(/Rs (?=\d)/g, "₹"));
-    }));
+    quick.replaceChildren(...tips.map(s =>
+      el("button", { type: "button", onclick: () => send(s) },
+        foodPhoto(s, "feast"), el("span", {}, s.replace(/Rs (?=\d)/g, "₹")),
+        el("i", { "aria-hidden": "true" }, "→"))));
     return;
   }
   $("#suggestions").replaceChildren(...tips.map((s) => el("button", { type: "button", onclick: () => send(s) }, s)));
@@ -813,7 +829,8 @@ function renderCart(cart) {
   const fab = $("#cart-fab-text");
   if (!cart || !cart.items.length) {
     box.className = "muted"; box.replaceChildren(
-      el("div", { class: "empty-cart" }, icon("i-cart"), el("strong", {}, "Your cart is empty"),
+      el("div", { class: "empty-cart" }, icon("i-cart"), el("strong", {}, "Ready when you are"),
+        el("small", {}, "Add a dish from the menu or ask Genie."),
         el("button", { type: "button", onclick: () => { closeDrawer(); $("#browse").click(); } }, "Browse dishes")),
       budgetMeter(cart),
       cart?.spending_limit != null ? limitRow(cart) : "");  // a limit set earlier can still be changed
@@ -827,7 +844,7 @@ function renderCart(cart) {
   box.replaceChildren(
     el("div", { class: "cart-rest" }, cart.restaurant_name),
     ...cart.items.map((i) => el("div", { class: "cart-line" },
-      el("span", { class: "name" }, i.name), el("span", { class: "price" }, rupees(i.line_total)),
+      el("span", { class: "name" }, foodPhoto(i.name, "feast", "cart-photo"), i.name), el("span", { class: "price" }, rupees(i.line_total)),
       el("div", { class: "ctrls" },
         el("div", { class: "qty" },
           el("button", { type: "button", "aria-label": `One less ${i.name}`, onclick: () => changeQuantity(i, i.quantity - 1) }, "−"),
@@ -1071,7 +1088,7 @@ function dishRow(d, r) {
   btn.addEventListener("click", () => browseAdd(d, r, btn, notice));
   const allergens = (d.allergens || []).map(pretty);
   return el("div", { class: "dish-row" },
-    el("div", { class: `dish-art art-${ART[r.cuisine] || "north"}` }, icon(`food-${ART[r.cuisine] || "north"}`)),
+    foodPhoto(d.name, ART[r.cuisine], "dish-art"),
     el("div", { class: "dish-main" },
       el("div", { class: "dish-name" }, vegMark(d), el("span", {}, d.name)),
       el("div", { class: "dish-meta" }, `🌶️ ${d.spice_level}/5 · ⭐ ${d.rating} · ${d.eta_minutes} min`),
