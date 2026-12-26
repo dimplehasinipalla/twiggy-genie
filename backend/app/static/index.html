@@ -7,12 +7,22 @@
   <meta name="description" content="Order food by chatting with Genie: dishes that list your allergens are filtered out, and nothing is ordered without your yes.">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preload" href="/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Apply the saved theme before paint, including on a slow connection.
+    try {
+      document.documentElement.classList.toggle("dark", localStorage.getItem("tg_theme") === "dark");
+    } catch {}
+  </script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <!-- Shared interface icons -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
+      <symbol id="i-sun" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="2" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></g></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11m0-5.5V4.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v5m0-3a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7h-1c-3 0-5-2-6.5-4.5L4 14.5a1.5 1.5 0 0 1 2.5-1.6L7 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-scooter" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 17h6l2-7h3M14 10h-4l-2 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -47,11 +57,11 @@
       <div class="auth-card">
         <div class="kicker"><span>✦</span> Try Genie</div>
         <h2>Who’s ordering?</h2>
-        <p class="muted">Start with a demo profile or create your own.</p>
+        <p class="muted">Choose a demo profile to try Genie instantly.</p>
         <div id="personas" class="personas"></div>
 
         <details class="custom">
-          <summary>Build a custom demo profile</summary>
+          <summary>Customize a demo profile</summary>
           <form id="demo-form" class="tab-panel">
             <div class="grid2">
               <label>City<select name="city"></select></label>
@@ -123,7 +133,7 @@
           <button type="button" id="mic" class="mic" title="Tap and speak your order" aria-label="Speak your order" aria-pressed="false"><svg><use href="#i-mic"/></svg></button>
           <button type="button" id="mic-lang" class="mic-lang" title="Voice language: English (tap for Hindi)">EN</button>
           <input id="chat-input" maxlength="2000" autocomplete="off" aria-label="Message Genie" placeholder="Try “something spicy under ₹300”">
-          <button class="primary" type="submit" id="send">Send</button>
+          <button class="primary" type="submit" id="send">Send<svg aria-hidden="true"><use href="#i-send"/></svg></button>
         </form>
       </div>
 

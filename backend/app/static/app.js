@@ -81,7 +81,7 @@ function applyTheme(dark) {
   for (const button of document.querySelectorAll(".theme")) {
     button.setAttribute("aria-pressed", String(dark));
     button.title = dark ? "Use light mode" : "Use dark mode";
-    button.textContent = dark ? "☀" : "☾";
+    button.replaceChildren(icon(dark ? "i-sun" : "i-moon"));
   }
 }
 applyTheme(localStorage.getItem("tg_theme") === "dark");
@@ -254,7 +254,7 @@ function setupAuth() {
   $("#personas").replaceChildren(...PERSONAS.map((p) => {
     const b = el("button", { type: "button", class: "persona" },
       foodPhoto("", p.art), el("div", { class: "identity" },
-        el("b", {}, p.name, el("span", {}, p.city)),
+        el("b", {}, p.name, el("span", {}, icon("i-pin"), p.city)),
         el("small", {}, DIETS[p.diet], " · ", p.allergens.length ? "No " + p.allergens.map(pretty).join(", ") : "No allergies", " · ", rupees(p.budget))),
       el("span", { class: "go", "aria-hidden": "true" }));
     b.addEventListener("click", async () => {
@@ -695,13 +695,14 @@ function newChat() {
   $("#suggestions").replaceChildren();
   $("#messages").append(el("section", { id: "welcome" },
     el("div", { class: "banner" },
-      el("div", { class: "kicker" }, "✦   Twiggy Genie"),
+      el("div", { class: "kicker" }, icon("i-pin"), state.user.city),
       el("h1", {}, "What are you ", el("em", {}, "craving?")),
-      el("p", {}, "Tell me your budget, tastes and timing. Or explore the menu yourself."),
+      el("p", {}, "Tell me what you like, your budget and when you want it."),
       el("button", { type: "button", class: "explore", onclick: () => $("#browse").click() },
         icon("i-menu"), "Explore dishes", " →")),
     el("div", { class: "picks-title" }, el("h2", {}, "Start a conversation"), el("small", {}, "Illustrative photos")),
-    el("div", { id: "quick", "aria-label": "Try a request" })));
+    el("div", { id: "quick", "aria-label": "Try a request" },
+      Array.from({ length: 4 }, () => el("div", { class: "skeleton", "aria-hidden": "true" })))));
   loadSuggestions();
 }
 
@@ -911,6 +912,7 @@ function closeDrawer() { $("#side").classList.remove("open"); $("#drawer-backdro
 // ---------- preferences ----------
 function updateProfileLine() {
   const u = state.user;
+  $(".banner .kicker")?.replaceChildren(icon("i-pin"), u.city);
   $("#profile-line").textContent = profileText({ ...u, budget: u.default_budget });
 }
 
@@ -1078,7 +1080,7 @@ function browseFoot(cart) {
   const foot = $("#browse-foot");
   if (!cart || !cart.items.length) return foot.classList.add("hidden");
   foot.classList.remove("hidden");
-  foot.replaceChildren(icon("i-cart"), el("span", {}, `${cart.item_count} item(s) · ${rupees(cart.total)} · ${cart.restaurant_name}`),
+  foot.replaceChildren(icon("i-cart"), el("span", {}, `${cart.item_count} ${cart.item_count === 1 ? "item" : "items"} · ${rupees(cart.total)} · ${cart.restaurant_name}`),
     el("button", { type: "button", class: "primary", onclick: () => { $("#browse-dialog").close(); openDrawer(); } }, "View cart"));
 }
 
