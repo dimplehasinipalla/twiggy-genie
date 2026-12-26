@@ -185,7 +185,26 @@ Three suites, all run against the live site:
 
 Results are reported for **feasible** and **infeasible** requests separately (5 of the 40 can't be satisfied by the dataset: no biryani in Delhi or Pune, no desserts in Mumbai or Hyderabad).
 
-All runs are against the **live site** with `gemini-3.5-flash-lite` on the free tier. Per-intent table: [`backend/evals/results.md`](backend/evals/results.md); MCP scenarios: [`backend/evals/mcp_results.md`](backend/evals/mcp_results.md).
+### Live verification · 26 December 2026
+
+[Deployed code](https://github.com/dimplehasinipalla/twiggy-genie/commit/d51a6a8948099ba9a24a045b60a5f75bbec04240) · [40 sample intents](backend/evals/results_dec26.md) · [22 MCP scenarios](backend/evals/mcp_dec26.md)
+
+One serial run used `gemini-3.5-flash-lite` with the default four-second pause between turns. The script retries transient provider errors. Turn times exclude that pause and retry backoff. Cost estimates use recorded token counts and configured prices.
+
+| Metric | Latest result |
+|---|---|
+| Task success | **40/40** |
+| Recorded constraint violations | 0 |
+| Mean tool calls per intent | 1.9 |
+| Median / p95 per recorded turn | 4.9 s / 14.0 s |
+| Estimated cost | USD 0.1107 |
+| Live MCP scenarios | 22/22 |
+
+A separate live checkout test changed the address, latitude and longitude one at a time. Each old preview failed with `CART_CHANGED`. No order existed until a new preview was confirmed. The quota regression tests use simulated provider responses, including a 429 followed by recovery and a daily quota rejection.
+
+### Earlier runs
+
+[Run 7 per intent](backend/evals/results.md) · [Run 7 MCP scenarios](backend/evals/mcp_results.md)
 
 **Run 7 (23 Dec 2026): all 40 intents in one go, strict checks, on the live site (commit 3ea0646), with no provider errors.**
 
