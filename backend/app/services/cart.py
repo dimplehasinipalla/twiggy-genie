@@ -1,6 +1,7 @@
 """The user's cart. Every write goes through the guardrails first."""
 
 import hashlib
+import json
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -115,9 +116,10 @@ def cart_view(db: Session, user: User) -> CartView:
 
 
 def cart_hash(db: Session, user: User) -> str:
-    """Fingerprint of exactly what is in the cart, prices included."""
+    """Bind consent to both the priced items and the delivery destination."""
     parts = sorted(f"{li.dish.id}:{li.quantity}:{li.dish.price}" for li in _lines(db, user))
-    return hashlib.sha256("|".join(parts).encode()).hexdigest()
+    snapshot = [parts, user.address, user.city, user.lat, user.lng]
+    return hashlib.sha256(json.dumps(snapshot, separators=(",", ":")).encode()).hexdigest()
 
 
 def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replace_cart: bool = False) -> CartView:

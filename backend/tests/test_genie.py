@@ -689,7 +689,7 @@ def test_real_client_can_be_built():
     from app.agent.llm import LLMConfig, make_client
 
     client = make_client(LLMConfig("http://127.0.0.1:9/v1", "x", "m", 0, 0))
-    assert client.timeout == 30 and client.max_retries == 3
+    assert client.timeout == 30 and client.max_retries == 0
 
 
 def test_yes_to_a_different_question_does_not_place_the_order(client):

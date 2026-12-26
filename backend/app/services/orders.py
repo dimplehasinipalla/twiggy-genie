@@ -9,7 +9,7 @@ So place_order cannot succeed without a confirmation id that:
   * preview_order issued to this same user,
   * has not expired (CONFIRMATION_TTL_MINUTES),
   * has not been used before,
-  * still matches the cart exactly (same dishes, quantities and prices),
+  * still matches the dishes, quantities, prices and delivery destination,
   * is the user's newest preview (an older preview of the same cart can't be used).
 Above Rs 2,000 there are two server-side stages, so any MCP client (not only Genie) must
 ask the user twice: the first place_order call records a HighValueAck and refuses with
@@ -124,7 +124,10 @@ def _already_used() -> DomainError:
 def place_order(db: Session, user: User, confirmation_id: str, confirm_high_value: bool = False) -> OrderOut:
     # One placement per user at a time (Postgres row lock; SQLite already runs writes one by one).
     # A second, simultaneous "yes" waits here, then sees the confirmation already used.
-    db.execute(select(User.id).where(User.id == user.id).with_for_update())
+    # Authentication may have loaded an older profile before we acquired this lock.
+    user = db.scalars(
+        select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True)
+    ).one()
     confirmation = db.get(OrderConfirmation, (confirmation_id or "").strip(), populate_existing=True)
     # Someone else's confirmation id looks exactly like a wrong one: don't reveal that it exists.
     if confirmation is None or confirmation.user_id != user.id:
@@ -169,7 +172,7 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
     if cart_hash(db, user) != confirmation.cart_hash:
         raise DomainError(
             "CART_CHANGED",
-            "The cart changed after the preview.",
+            "The cart or delivery destination changed after the preview.",
             409,
             hint="Call preview_order again and show the new preview.",
         )

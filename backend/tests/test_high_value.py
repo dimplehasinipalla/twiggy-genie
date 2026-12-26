@@ -215,3 +215,22 @@ def test_two_stages_over_mcp(client):
     assert ok and order["status"] == "PLACED" and order["total"] == 3430
     ok, text = call(client, token, "place_order", confirmation_id=cid, confirm_high_value=True)
     assert not ok and "CONFIRMATION_USED" in text
+
+
+@pytest.mark.parametrize("field,value", [("address", "New address"), ("lat", 12.99), ("lng", 77.60)])
+def test_destination_change_requires_new_consent(shop, field, value):
+    Session, new_user = shop
+    uid = new_user()
+    preview = _preview(Session, uid, ("X0100", 1))
+    with Session() as checkout:
+        stale = checkout.get(User, uid)
+        with Session() as settings:
+            setattr(settings.get(User, uid), field, value)
+            settings.commit()
+        with pytest.raises(DomainError) as caught:
+            place_order(checkout, stale, preview.confirmation_id)
+        assert caught.value.code == "CART_CHANGED"
+    assert _orders(Session, uid) == 0
+    fresh = _preview(Session, uid)
+    assert _place(Session, uid, fresh.confirmation_id)[0] == "PLACED"
+    assert _orders(Session, uid) == 1

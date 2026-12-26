@@ -28,6 +28,7 @@ from app.agent.policy import (
     spending_cap,
     stated_limit,
 )
+from app.agent.quota import open_stream
 from app.agent.tools import HttpMcpTools, InProcessTools, ToolBackend, mcp_url
 from app.db import utcnow
 from app.models import ChatSession, User
@@ -249,11 +250,11 @@ async def _stream_completion(client, config: LLMConfig, messages: list[dict], to
     if tools:  # an empty list means "answer in words now" (see the step limit in run_turn)
         kwargs["tools"] = tools
     try:
-        stream = await client.chat.completions.create(**kwargs, stream_options={"include_usage": True})
+        stream = await open_stream(client, **kwargs, stream_options={"include_usage": True})
     except openai.BadRequestError:  # some providers don't accept stream_options
         # Only a 400 is retried without it. Rate limits and timeouts are raised as they are:
         # calling again here used to run the client's whole retry sequence a second time.
-        stream = await client.chat.completions.create(**kwargs)
+        stream = await open_stream(client, **kwargs)
 
     text: list[str] = []
     calls: list[dict] = []
