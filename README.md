@@ -255,7 +255,7 @@ Run 2's median of 14.3 s did not follow the work done: one intent made 5 tool ca
 
 Genie shares a rolling 60-second quota across chats in each server worker (`LLM_RPM`, default 15). Each model request, including a retry, uses one slot. When a slot would take longer than the 20-second admission budget, Genie returns a busy message. A provider 429 can pause the queue according to Retry-After. Daily caps return immediately. Only opening a model stream is retried. Cart edits and order placement are never replayed by this mechanism. If scaling beyond one worker, divide the available quota across workers or use a shared limiter.
 
-Targets: median under 6 s, p95 under 15 s. **Measured in run 7 on the live site: median 5.9 s (met), p95 20.5 s (not met)**. Run 6, the same day, measured 5.5 s / 13.1 s (both met), and run 5 5.9 s / 24.4 s, so p95 varies from run to run. The slow turns are mostly model time: in the 10 of 53 turns over 15 s, MCP tools took at most 0.83 s; the rest was LLM calls on the free tier. Median first streamed text: 1.6 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. Render's free instance stays awake through the in-app self-ping and the keepalive workflow below.
+Targets: median under 6 s, p95 under 15 s. **Measured in run 7 on the live site: median 5.9 s (met), p95 20.5 s (not met)**. Run 6, the same day, measured 5.5 s / 13.1 s (both met), and run 5 5.9 s / 24.4 s, so p95 varies from run to run. The slow turns are mostly model time: in the 10 of 53 turns over 15 s, MCP tools took at most 0.83 s; the rest was LLM calls on the free tier. Median first streamed text: 1.6 s. For judging, a paid Gemini key (or a higher-quota tier) removes the rate-limit waits; the app needs only `LLM_API_KEY` changed. The risk of a cold start is reduced by the in-app self-ping and the keepalive workflow below.
 
 ## Deploy
 
@@ -270,7 +270,7 @@ Targets: median under 6 s, p95 under 15 s. **Measured in run 7 on the live site:
 **Render (free):**
 1. Go to **New → Blueprint** and pick this repo. [`render.yaml`](render.yaml) configures it.
 2. Enter `DATABASE_URL` and `LLM_API_KEY` when asked.
-3. Free instances sleep after 15 idle minutes. To prevent that, the [`keepalive`](.github/workflows/keepalive.yml) workflow pings `/health` every 10 minutes (set the repo variable `LIVE_URL` to point it elsewhere). You can also use an external pinger such as cron-job.org.
+3. Free instances sleep after 15 idle minutes. To reduce cold starts, the [`keepalive`](.github/workflows/keepalive.yml) workflow pings `/health` every 10 minutes (set the repo variable `LIVE_URL` to point it elsewhere). Transient failures are retried up to four times, 45 seconds apart. Scheduled runs can be delayed and cannot guarantee uptime.
 
 ## Security notes
 

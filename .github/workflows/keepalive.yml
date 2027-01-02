@@ -6,8 +6,19 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+permissions: {}
+concurrency: twiggy-health
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 7
     steps:
-      - run: curl -fsS --max-time 90 --retry 2 "${{ vars.LIVE_URL || 'https://twiggy-genie-sczc.onrender.com' }}/health"
+      - name: Allow time for Render to wake up
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL || 'https://twiggy-genie-sczc.onrender.com' }}
+        run: |
+          # Fast 502/429 responses otherwise exhaust curl's default retries in seconds.
+          curl -fsS --connect-timeout 15 --max-time 90 \
+            --retry 4 --retry-delay 45 --retry-max-time 270 --retry-connrefused \
+            --write-out '\\nHTTP %{http_code} after %{time_total}s\\n' \
+            "${LIVE_URL%/}/health"
