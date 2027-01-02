@@ -20,5 +20,5 @@ jobs:
           # Fast 502/429 responses otherwise exhaust curl's default retries in seconds.
           curl -fsS --connect-timeout 15 --max-time 90 \
             --retry 4 --retry-delay 45 --retry-max-time 270 --retry-connrefused \
-            --write-out '\\nHTTP %{http_code} after %{time_total}s\\n' \
+            --write-out '\nHTTP %{http_code} after %{time_total}s\n' \
             "${LIVE_URL%/}/health"
